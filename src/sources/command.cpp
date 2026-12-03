@@ -1,5 +1,6 @@
 #include "borba/sources/command.hpp"
 
+#include <algorithm>
 #include <array>
 #include <cerrno>
 #include <vector>
@@ -22,7 +23,7 @@ constexpr std::size_t STDERR_CONTEXT_CHARS = 200;
 constexpr std::size_t STDERR_LIMIT_BYTES = 64 * 1'024;
 constexpr std::size_t READ_CHUNK = 16 * 1'024;
 constexpr int POLL_FOREVER = -1;
-constexpr std::string_view NULL_DEVICE = "/dev/null";
+constexpr const char* NULL_DEVICE = "/dev/null";
 constexpr std::size_t PIPE_ENDS = 2;
 constexpr std::size_t READ_END = 0;
 constexpr std::size_t WRITE_END = 1;
@@ -30,7 +31,7 @@ constexpr int STDIN_FD = 0;
 constexpr int STDOUT_FD = 1;
 constexpr int STDERR_FD = 2;
 
-/// Closes a file descriptor when it goes out of scope.
+/// Both ends of a pipe, closed when the object goes out of scope.
 class Pipe {
 public:
     Pipe() = default;
@@ -85,12 +86,12 @@ public:
         ::posix_spawn_file_actions_destroy(&actions_);
     }
 
-    [[nodiscard]] bool redirect(const Pipe& output, const Pipe& error) {
-        const std::string null_device(NULL_DEVICE);
-        return ::posix_spawn_file_actions_addopen(
-                   &actions_, STDIN_FD, null_device.c_str(), O_RDONLY, 0) == 0 &&
+    [[nodiscard]] bool redirect(const Pipe& output, const Pipe& error, bool merge_streams) {
+        const int error_target = merge_streams ? output.write_end() : error.write_end();
+        return ::posix_spawn_file_actions_addopen(&actions_, STDIN_FD, NULL_DEVICE, O_RDONLY, 0) ==
+                   0 &&
                ::posix_spawn_file_actions_adddup2(&actions_, output.write_end(), STDOUT_FD) == 0 &&
-               ::posix_spawn_file_actions_adddup2(&actions_, error.write_end(), STDERR_FD) == 0;
+               ::posix_spawn_file_actions_adddup2(&actions_, error_target, STDERR_FD) == 0;
     }
 
     [[nodiscard]] const posix_spawn_file_actions_t* get() const noexcept {
@@ -101,8 +102,15 @@ private:
     posix_spawn_file_actions_t actions_{};
 };
 
-/// Reads both pipes until each reaches end of file, keeping at most `error_limit` stderr bytes.
-void drain(Pipe& output, Pipe& error, std::string& standard_output, std::string& standard_error) {
+/// What a finished child left behind.
+struct Captured {
+    std::string standard_output;
+    std::string standard_error;
+    int status;
+};
+
+/// Reads both pipes until each reaches end of file, keeping a bounded part of standard error.
+void drain(Pipe& output, Pipe& error, Captured& captured) {
     std::array<pollfd, PIPE_ENDS> watched = {
         {{output.read_end(), POLLIN, 0}, {error.read_end(), POLLIN, 0}}};
     std::array<char, READ_CHUNK> chunk{};
@@ -131,9 +139,9 @@ void drain(Pipe& output, Pipe& error, std::string& standard_output, std::string&
             }
             const auto size = static_cast<std::size_t>(received);
             if (index == 0) {
-                standard_output.append(chunk.data(), size);
-            } else if (standard_error.size() < STDERR_LIMIT_BYTES) {
-                standard_error.append(chunk.data(), size);
+                captured.standard_output.append(chunk.data(), size);
+            } else if (captured.standard_error.size() < STDERR_LIMIT_BYTES) {
+                captured.standard_error.append(chunk.data(), size);
             }
         }
     }
@@ -153,20 +161,18 @@ std::string first_line_of(std::string_view bytes) {
     return shown;
 }
 
-bool is_accepted(int status, std::span<const int> accepted_empty_codes) {
-    if (!WIFEXITED(status)) {
-        return false;
-    }
-    const int code = WEXITSTATUS(status);
-    return std::ranges::find(accepted_empty_codes, code) != accepted_empty_codes.end();
+bool exited_with(int status, int code) {
+    return WIFEXITED(status) && WEXITSTATUS(status) == code;
 }
 
-} // namespace
+bool is_accepted(int status, std::span<const int> accepted_empty_codes) {
+    return std::ranges::any_of(
+        accepted_empty_codes, [status](int code) { return exited_with(status, code); });
+}
 
-std::expected<std::string, CommandError>
-run(std::string_view program,
-    std::span<const std::string_view> arguments,
-    std::span<const int> accepted_empty_codes) {
+/// Starts `program`, collects everything it writes and waits for it.
+std::expected<Captured, CommandError>
+execute(std::string_view program, std::span<const std::string_view> arguments, bool merge_streams) {
     const std::string name(program);
     const auto spawn_failure = [&name](int code) {
         return std::unexpected(CommandError{command_error::Spawn{name, IoFailure{code}}});
@@ -178,7 +184,7 @@ run(std::string_view program,
     if (!output.open() || !error.open()) {
         return spawn_failure(errno);
     }
-    if (!actions.redirect(output, error)) {
+    if (!actions.redirect(output, error, merge_streams)) {
         return spawn_failure(ENOMEM);
     }
 
@@ -204,29 +210,41 @@ run(std::string_view program,
     output.close_write_end();
     error.close_write_end();
 
-    std::string standard_output;
-    std::string standard_error;
-    drain(output, error, standard_output, standard_error);
+    Captured captured{};
+    drain(output, error, captured);
     output.close_read_end();
     error.close_read_end();
 
-    int status = 0;
-    while (::waitpid(child, &status, 0) < 0) {
+    while (::waitpid(child, &captured.status, 0) < 0) {
         if (errno != EINTR) {
             return spawn_failure(errno);
         }
     }
+    return captured;
+}
 
-    const bool empty_result =
-        core::trim(standard_output).empty() && is_accepted(status, accepted_empty_codes);
-    if ((WIFEXITED(status) && WEXITSTATUS(status) == 0) || empty_result) {
-        return core::lossy_utf8(standard_output);
+} // namespace
+
+std::expected<std::string, CommandError>
+run(std::string_view program,
+    std::span<const std::string_view> arguments,
+    std::span<const int> accepted_empty_codes) {
+    const auto captured = execute(program, arguments, false);
+    if (!captured.has_value()) {
+        return std::unexpected(captured.error());
+    }
+
+    const bool empty_result = core::trim(captured->standard_output).empty() &&
+                              is_accepted(captured->status, accepted_empty_codes);
+    if (exited_with(captured->status, 0) || empty_result) {
+        return core::lossy_utf8(captured->standard_output);
     }
     return std::unexpected(
         CommandError{command_error::Failed{
-            .program = name,
-            .code = WIFEXITED(status) ? std::optional<int>(WEXITSTATUS(status)) : std::nullopt,
-            .stderr_line = first_line_of(standard_error),
+            .program = std::string(program),
+            .code = WIFEXITED(captured->status) ? std::optional<int>(WEXITSTATUS(captured->status))
+                                                : std::nullopt,
+            .stderr_line = first_line_of(captured->standard_error),
         }});
 }
 
@@ -238,6 +256,25 @@ run(std::string_view program,
     const std::vector<int> codes(accepted_empty_codes);
     return run(
         program, std::span<const std::string_view>(argument_list), std::span<const int>(codes));
+}
+
+std::expected<std::string, CommandError>
+run_merged(std::string_view program, std::span<const std::string_view> arguments) {
+    const auto captured = execute(program, arguments, true);
+    if (!captured.has_value()) {
+        return std::unexpected(captured.error());
+    }
+    std::string text = core::lossy_utf8(captured->standard_output);
+    if (exited_with(captured->status, 0)) {
+        return text;
+    }
+    return std::unexpected(
+        CommandError{command_error::Failed{
+            .program = std::string(program),
+            .code = WIFEXITED(captured->status) ? std::optional<int>(WEXITSTATUS(captured->status))
+                                                : std::nullopt,
+            .stderr_line = first_line_of(text),
+        }});
 }
 
 } // namespace borba::sources

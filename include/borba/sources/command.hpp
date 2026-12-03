@@ -39,4 +39,14 @@ run(std::string_view program,
     std::initializer_list<std::string_view> arguments,
     std::initializer_list<int> accepted_empty_codes = {});
 
+/// Runs `program` with standard output and standard error written to one stream, so lines keep
+/// the order the program wrote them (container logs).
+///
+/// @param program executable name
+/// @param arguments arguments, passed as they are
+/// @return both streams as one text, or `Spawn` when the program cannot be started, `Failed`
+///         (carrying the first line of the text) when it exits with a non-zero status
+[[nodiscard]] std::expected<std::string, CommandError>
+run_merged(std::string_view program, std::span<const std::string_view> arguments);
+
 } // namespace borba::sources
