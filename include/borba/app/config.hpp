@@ -31,6 +31,10 @@ struct AlertsFile {
     std::optional<std::uint64_t> swap_percent;
     std::optional<std::uint64_t> pressure_percent;
     std::optional<std::uint64_t> temperature_celsius;
+    std::optional<std::uint64_t> sustain_seconds;
+    std::optional<std::uint64_t> cooldown_seconds;
+    std::optional<bool> notify;
+    std::optional<std::vector<std::string>> on_alert;
 
     [[nodiscard]] bool operator==(const AlertsFile&) const noexcept = default;
 };
@@ -61,13 +65,14 @@ struct Overrides {
 
 /// Validated settings.
 struct Settings {
-    std::chrono::milliseconds interval; ///< time between samples
-    tui::ThemeKind theme;               ///< palette
-    bool tree;                          ///< start in tree mode
-    bool show_package;                  ///< show the owning package column
-    bool mouse;                         ///< capture the mouse (clicks and wheel)
-    std::size_t history_len;            ///< samples kept for sparklines
-    tui::AlertThresholds alerts;        ///< levels from which a reading raises an alert
+    std::chrono::milliseconds interval;    ///< time between samples
+    tui::ThemeKind theme;                  ///< palette
+    bool tree;                             ///< start in tree mode
+    bool show_package;                     ///< show the owning package column
+    bool mouse;                            ///< capture the mouse (clicks and wheel)
+    std::size_t history_len;               ///< samples kept for sparklines
+    tui::AlertSettings alerts;             ///< levels, duration and action of the alerts
+    std::optional<std::string> state_file; ///< where adjustments made on screen are saved
 
     /// The part of the settings the screen needs.
     [[nodiscard]] tui::UiConfig ui() const;
@@ -130,6 +135,50 @@ default_path(std::optional<std::string_view> xdg_config_home, std::optional<std:
 /// @return the file's keys, or `config_error::Parse` for invalid TOML, unknown keys or wrong types
 [[nodiscard]] std::expected<FileConfig, ConfigError>
 parse_config(std::string_view text, std::string_view path);
+
+/// Where the settings adjusted on screen are kept: `$XDG_STATE_HOME/borba-terminal/settings.toml`,
+/// or `~/.local/state/borba-terminal/settings.toml` when `XDG_STATE_HOME` is unset or empty.
+///
+/// @param xdg_state_home value of `XDG_STATE_HOME`
+/// @param home value of `HOME`
+/// @return the path, or nothing when neither variable is usable
+[[nodiscard]] std::optional<std::string> default_state_path(
+    std::optional<std::string_view> xdg_state_home, std::optional<std::string_view> home);
+
+/// The keys of `overlay` laid over those of `base`: every key `overlay` sets wins, the rest stay.
+///
+/// @param base the lower layer (the configuration file)
+/// @param overlay the upper layer (what was adjusted on screen)
+[[nodiscard]] FileConfig merge_config(const FileConfig& base, const FileConfig& overlay);
+
+/// Writes the alert settings to the file where on-screen adjustments are kept.
+///
+/// The file is replaced atomically, created readable by its owner only, with its directory made
+/// when missing. The hand-written configuration file is never touched.
+///
+/// @param path the settings file
+/// @param settings what to write
+/// @return nothing on success, or `Read` carrying the failed system call
+[[nodiscard]] std::expected<void, ConfigError>
+save_alert_settings(const std::string& path, const tui::AlertSettings& settings);
+
+/// Copies one value of `settings` into the keys of a file, replacing what the file had for it.
+///
+/// @param file the keys to change
+/// @param field the value to copy
+/// @param settings where the value is read from
+void put_alert_field(AlertsFile& file, tui::AlertField field, const tui::AlertSettings& settings);
+
+/// Changes one value in the file where on-screen adjustments are kept, leaving the others as
+/// they were (including those that are not there).
+///
+/// @param path the settings file; it need not exist yet
+/// @param field the value to change
+/// @param settings where the new value is read from
+/// @return nothing on success, `Parse` when the existing file is not valid, or `Read` for a
+///         failed system call
+[[nodiscard]] std::expected<void, ConfigError> save_alert_field(
+    const std::string& path, tui::AlertField field, const tui::AlertSettings& settings);
 
 /// Reads the configuration file; a file that does not exist means all defaults.
 ///

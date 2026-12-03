@@ -7,6 +7,7 @@
 #include <system_error>
 #include <utility>
 
+#include "borba/app/alert_action.hpp"
 #include "borba/app/convert.hpp"
 #include "borba/app/export.hpp"
 #include "borba/app/foreground.hpp"
@@ -184,6 +185,9 @@ Session::Session(
     const Settings& settings, Events events, std::optional<Replay> replay, TerminalGate gate)
     : app_(settings.ui())
     , events_(std::move(events))
+    , alert_settings_(settings.alerts)
+    , watcher_(settings.alerts, settings.interval)
+    , state_file_(settings.state_file)
     , replay_(std::move(replay))
     , gate_(std::move(gate)) {
     if (replay_.has_value()) {
@@ -296,6 +300,12 @@ Flow Session::dispatch(tui::Command command) {
         Flow operator()(const cmd::LoadDetail& /*command*/) const {
             return refuse();
         }
+        Flow operator()(const cmd::SaveAlertSettings& /*command*/) const {
+            return refuse();
+        }
+        Flow operator()(const cmd::TestAlertAction& /*command*/) const {
+            return refuse();
+        }
 
         [[nodiscard]] Flow refuse() const {
             session().refuse_on_recording();
@@ -325,6 +335,10 @@ Flow Session::execute(tui::Command command) {
         pin(app_, affinity->id, affinity->cpus);
     } else if (const auto* export_command = std::get_if<cmd::Export>(&command)) {
         export_current(export_command->request);
+    } else if (const auto* save = std::get_if<cmd::SaveAlertSettings>(&command)) {
+        save_alert_settings(save->settings);
+    } else if (const auto* test = std::get_if<cmd::TestAlertAction>(&command)) {
+        test_alert_action(test->settings);
     } else {
         run_background(command);
     }
@@ -397,6 +411,8 @@ void Session::run_background(const tui::Command& command) {
         void operator()(const cmd::SetAffinity& /*command*/) const {}
         void operator()(const cmd::Export& /*command*/) const {}
         void operator()(const cmd::RunUpdate& /*command*/) const {}
+        void operator()(const cmd::SaveAlertSettings& /*command*/) const {}
+        void operator()(const cmd::TestAlertAction& /*command*/) const {}
 
         void report(std::string_view what, const std::expected<void, SpawnError>& started) const {
             report_start(session().app_, what, started);
@@ -434,6 +450,9 @@ void Session::apply(WorkerEvent update) {
             [this](event::Model& model) {
                 app_.apply_model(std::move(model.model));
                 app_.tick();
+                if (!replay_.has_value()) {
+                    fire_due_alerts();
+                }
             },
             [this](event::Failure& failure) {
                 app_.notify(std::move(failure.reason), tui::MessageKind::Error);
@@ -464,6 +483,71 @@ void Session::drain_events() {
     while (auto update = events_->try_receive()) {
         apply(std::move(*update));
     }
+}
+
+/// Runs the notification and the command of every alert that is due.
+void Session::fire_due_alerts() {
+    const auto due = watcher_.observe(app_.alerts(), alert_settings_.thresholds);
+    if (!alert_settings_.notify && alert_settings_.command.empty()) {
+        return;
+    }
+    for (const Firing& firing : due) {
+        report_start(
+            app_,
+            "run the alert action",
+            spawn_alert_action(
+                events_,
+                alert_settings_,
+                firing,
+                top_processes(app_.model, firing.kind, TOP_PROCESSES),
+                false));
+    }
+}
+
+/// Uses the adjusted alert settings from now on and keeps them for the next run.
+void Session::save_alert_settings(const tui::AlertSettings& settings) {
+    alert_settings_ = settings;
+    app_.config.alerts = settings;
+    watcher_.configure(settings);
+    if (!state_file_.has_value()) {
+        app_.notify(
+            "alert settings applied, but there is nowhere to keep them (HOME is not set)",
+            tui::MessageKind::Error);
+        return;
+    }
+    const auto saved = borba::app::save_alert_settings(*state_file_, settings);
+    if (saved.has_value()) {
+        app_.notify(
+            std::format("alert settings saved to {}", *state_file_), tui::MessageKind::Info);
+    } else {
+        app_.notify(
+            std::format("alert settings applied, but not saved: {}", describe(saved.error())),
+            tui::MessageKind::Error);
+    }
+}
+
+/// Fires the action once with sample values, so the person can see it work.
+void Session::test_alert_action(const tui::AlertSettings& settings) {
+    if (!settings.notify && settings.command.empty()) {
+        app_.notify(
+            "nothing to test: turn the notification on or set a command", tui::MessageKind::Error);
+        return;
+    }
+    const Firing sample{
+        .kind = tui::AlertKind::Cpu,
+        .label = "cpu",
+        .detail = "95.0%",
+        .threshold = tui::threshold_text(tui::AlertKind::Cpu, settings.thresholds),
+    };
+    report_start(
+        app_,
+        "run the alert action",
+        spawn_alert_action(
+            events_,
+            settings,
+            sample,
+            top_processes(app_.model, sample.kind, TOP_PROCESSES),
+            true));
 }
 
 /// Writes the tab being shown to a JSON file in the current directory and says where it went.

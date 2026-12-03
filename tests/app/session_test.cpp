@@ -1,9 +1,14 @@
 #include <chrono>
+#include <filesystem>
+#include <fstream>
+#include <thread>
 
 #include <catch2/catch_test_macros.hpp>
 
 #include "borba/app/session.hpp"
 #include "borba/core/process.hpp"
+
+#include "../sources/fixture.hpp"
 
 namespace borba::app {
 namespace {
@@ -153,6 +158,140 @@ TEST_CASE("session: an update that cannot be built is refused before the termina
 
     CHECK_FALSE(terminal_used);
     CHECK(message_of(session).starts_with("update refused:"));
+}
+
+constexpr auto PATIENCE = 10s;
+
+void wait_for_file(const std::filesystem::path& path) {
+    const auto deadline = std::chrono::steady_clock::now() + PATIENCE;
+    while (!std::filesystem::exists(path) && std::chrono::steady_clock::now() < deadline) {
+        std::this_thread::sleep_for(20ms);
+    }
+}
+
+Settings settings_with_action(const std::filesystem::path& marker, std::uint32_t sustain_seconds) {
+    Settings result = settings();
+    result.alerts.sustain_seconds = sustain_seconds;
+    result.alerts.command = {
+        "sh", "-c", R"(echo "$0" > ")" + marker.string() + R"(")", "{kind} {value}"};
+    return result;
+}
+
+tui::Model hot_cpu_model() {
+    tui::Model model = tui::Model::empty(4);
+    model.cpu_history.push(950);
+    return model;
+}
+
+TEST_CASE("session: an alert that is due runs the configured command") {
+    const sources::testing::TempTree tree;
+    const std::filesystem::path marker = tree.root() / "fired";
+    const Events events = std::make_shared<EventQueue>();
+    Session session(settings_with_action(marker, 0), events, std::nullopt, direct_gate());
+
+    REQUIRE(events->send(event::Model{hot_cpu_model()}));
+    session.idle();
+    wait_for_file(marker);
+
+    REQUIRE(std::filesystem::exists(marker));
+    std::ifstream written(marker);
+    std::string line;
+    std::getline(written, line);
+    CHECK(line == "cpu 95.0%");
+}
+
+TEST_CASE("session: an alert must hold for the configured time before the command runs") {
+    const sources::testing::TempTree tree;
+    const std::filesystem::path marker = tree.root() / "fired";
+    const Events events = std::make_shared<EventQueue>();
+    constexpr std::uint32_t TWO_SAMPLES_AT_ONE_SECOND = 2;
+    Session session(
+        settings_with_action(marker, TWO_SAMPLES_AT_ONE_SECOND),
+        events,
+        std::nullopt,
+        direct_gate());
+
+    REQUIRE(events->send(event::Model{hot_cpu_model()}));
+    session.idle();
+    std::this_thread::sleep_for(300ms);
+    CHECK_FALSE(std::filesystem::exists(marker));
+
+    REQUIRE(events->send(event::Model{hot_cpu_model()}));
+    session.idle();
+    wait_for_file(marker);
+    CHECK(std::filesystem::exists(marker));
+}
+
+TEST_CASE("session: no command runs while showing a recording") {
+    const sources::testing::TempTree tree;
+    const std::filesystem::path marker = tree.root() / "fired";
+    const Events events = std::make_shared<EventQueue>();
+    Session session(
+        settings_with_action(marker, 0),
+        events,
+        Replay(recorded(RECORDED_SAMPLES), 1h),
+        direct_gate());
+
+    REQUIRE(events->send(event::Model{hot_cpu_model()}));
+    session.idle();
+    std::this_thread::sleep_for(300ms);
+
+    CHECK_FALSE(std::filesystem::exists(marker));
+    CHECK(session.run(cmd::SaveAlertSettings{tui::AlertSettings{}}) == Flow::Continue);
+    CHECK(message_of(session) == "this is a recording: nothing here can be acted on");
+}
+
+TEST_CASE("session: saved alert settings are applied at once and kept in the state file") {
+    const sources::testing::TempTree tree;
+    Settings configured = settings();
+    configured.state_file = (tree.root() / "state" / "settings.toml").string();
+    Session session(configured, std::make_shared<EventQueue>(), std::nullopt, direct_gate());
+    tui::AlertSettings adjusted;
+    adjusted.thresholds = tui::AlertThresholds::from_percent(70, 90, 90, 20, 85);
+
+    CHECK(session.run(cmd::SaveAlertSettings{adjusted}) == Flow::Continue);
+
+    CHECK(session.app().config.alerts == adjusted);
+    CHECK(message_of(session).starts_with("alert settings saved to"));
+    const auto reloaded = load_config(*configured.state_file);
+    REQUIRE(reloaded.has_value());
+    CHECK(resolve_settings(*reloaded, Overrides{})->alerts == adjusted);
+}
+
+TEST_CASE("session: without a place to keep them, saved settings still apply but say so") {
+    Settings configured = settings();
+    configured.state_file = std::nullopt;
+    Session session(configured, std::make_shared<EventQueue>(), std::nullopt, direct_gate());
+    tui::AlertSettings adjusted;
+    adjusted.cooldown_seconds = 5;
+
+    (void)session.run(cmd::SaveAlertSettings{adjusted});
+
+    CHECK(session.app().config.alerts == adjusted);
+    CHECK(message_of(session).contains("nowhere to keep them"));
+    CHECK(session.app().message->kind == tui::MessageKind::Error);
+}
+
+TEST_CASE("session: testing with no notification and no command says there is nothing to test") {
+    Session session = live();
+    (void)session.run(cmd::TestAlertAction{tui::AlertSettings{}});
+    CHECK(message_of(session).starts_with("nothing to test"));
+}
+
+TEST_CASE("session: testing the action runs it once and reports back") {
+    const sources::testing::TempTree tree;
+    const std::filesystem::path marker = tree.root() / "tested";
+    const Events events = std::make_shared<EventQueue>();
+    Session session(settings(), events, std::nullopt, direct_gate());
+
+    (void)session.run(cmd::TestAlertAction{settings_with_action(marker, 0).alerts});
+    wait_for_file(marker);
+    const auto deadline = std::chrono::steady_clock::now() + PATIENCE;
+    while (!events->try_receive().has_value() && std::chrono::steady_clock::now() < deadline) {
+        std::this_thread::sleep_for(20ms);
+    }
+
+    CHECK(std::filesystem::exists(marker));
 }
 
 TEST_CASE("session: usage and pacman inputs are taken from the shown processes") {

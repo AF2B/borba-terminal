@@ -1,14 +1,19 @@
 #include <chrono>
+#include <filesystem>
 #include <string>
 
 #include <catch2/catch_test_macros.hpp>
+#include <sys/stat.h>
 
 #include "borba/app/config.hpp"
 #include "borba/sources/files.hpp"
 
+#include "../sources/fixture.hpp"
+
 namespace borba::app {
 namespace {
 
+using sources::testing::TempTree;
 using std::chrono::milliseconds;
 
 constexpr std::string_view TEST_PATH = "config.toml";
@@ -136,13 +141,85 @@ TEST_CASE("config: the shipped example is valid and matches the defaults") {
 }
 
 TEST_CASE("config: alert thresholds default to the screen's defaults and can be changed") {
-    CHECK(settings_of(FileConfig{}).alerts == tui::AlertThresholds{});
+    CHECK(settings_of(FileConfig{}).alerts == tui::AlertSettings{});
 
     const Settings custom =
         settings_of(file("[alerts]\ncpu_percent = 75\ntemperature_celsius = 70\n"));
-    CHECK(custom.alerts.cpu.get() == 750);
-    CHECK(custom.alerts.temperature_degrees == CUSTOM_TEMPERATURE);
-    CHECK(custom.alerts.memory == tui::AlertThresholds{}.memory);
+    CHECK(custom.alerts.thresholds.cpu.get() == 750);
+    CHECK(custom.alerts.thresholds.temperature_degrees == CUSTOM_TEMPERATURE);
+    CHECK(custom.alerts.thresholds.memory == tui::AlertThresholds{}.memory);
+}
+
+TEST_CASE("config: alert duration, pause, notification and command come from the file") {
+    const Settings none = settings_of(FileConfig{});
+    CHECK(none.alerts.sustain_seconds == 0);
+    CHECK(none.alerts.cooldown_seconds == tui::DEFAULT_COOLDOWN_SECONDS);
+    CHECK_FALSE(none.alerts.notify);
+    CHECK(none.alerts.command.empty());
+
+    const Settings custom = settings_of(file(
+        "[alerts]\nsustain_seconds = 30\ncooldown_seconds = 600\nnotify = true\n"
+        "on_alert = [\"logger\", \"-t\", \"borba terminal\", \"{kind}\"]\n"));
+    CHECK(custom.alerts.sustain_seconds == 30);
+    CHECK(custom.alerts.cooldown_seconds == 600);
+    CHECK(custom.alerts.notify);
+    CHECK(
+        custom.alerts.command ==
+        std::vector<std::string>{"logger", "-t", "borba terminal", "{kind}"});
+}
+
+TEST_CASE("config: the new alert keys are checked like the others") {
+    CHECK(out_of_range_field(file("[alerts]\nsustain_seconds = 3601")) == "alerts.sustain_seconds");
+    CHECK(
+        out_of_range_field(file("[alerts]\ncooldown_seconds = 86401")) ==
+        "alerts.cooldown_seconds");
+    CHECK_FALSE(parse_config("[alerts]\nnotify = 1", TEST_PATH).has_value());
+    CHECK_FALSE(parse_config("[alerts]\non_alert = \"logger\"", TEST_PATH).has_value());
+    CHECK_FALSE(parse_config("[alerts]\non_alert = [1, 2]", TEST_PATH).has_value());
+}
+
+TEST_CASE("config: the settings file path follows XDG state, then home") {
+    CHECK(default_state_path("/state", "/home/a") == "/state/borba-terminal/settings.toml");
+    CHECK(
+        default_state_path(std::nullopt, "/home/a") ==
+        "/home/a/.local/state/borba-terminal/settings.toml");
+    CHECK(default_state_path("", "/home/a") == "/home/a/.local/state/borba-terminal/settings.toml");
+    CHECK_FALSE(default_state_path(std::nullopt, std::nullopt).has_value());
+}
+
+TEST_CASE("config: what was adjusted on screen wins over the file, key by key") {
+    const FileConfig written =
+        file("interval_ms = 2000\n[alerts]\ncpu_percent = 80\nnotify = true\n");
+    const FileConfig adjusted = file("[alerts]\ncpu_percent = 70\nsustain_seconds = 10\n");
+
+    const Settings merged = settings_of(merge_config(written, adjusted));
+
+    CHECK(merged.interval == std::chrono::milliseconds(2'000));
+    CHECK(merged.alerts.thresholds.cpu.get() == 700);
+    CHECK(merged.alerts.sustain_seconds == 10);
+    CHECK(merged.alerts.notify);
+}
+
+TEST_CASE("config: saved alert settings are written privately and read back identically") {
+    const TempTree tree;
+    const std::string path = (tree.root() / "state" / "settings.toml").string();
+    tui::AlertSettings settings;
+    settings.thresholds = tui::AlertThresholds::from_percent(75, 80, 85, 30, 70);
+    settings.sustain_seconds = 20;
+    settings.cooldown_seconds = 90;
+    settings.notify = true;
+    settings.command = {"logger", "-t", "borba terminal", "{kind} {value}"};
+
+    REQUIRE(save_alert_settings(path, settings).has_value());
+    REQUIRE(save_alert_settings(path, settings).has_value()); // replacing is fine
+
+    struct stat info{};
+    REQUIRE(::stat(path.c_str(), &info) == 0);
+    CHECK((info.st_mode & 0777) == 0600);
+    CHECK_FALSE(std::filesystem::exists(path + ".tmp"));
+    const auto loaded = load_config(path);
+    REQUIRE(loaded.has_value());
+    CHECK(settings_of(*loaded).alerts == settings);
 }
 
 TEST_CASE("config: alert values out of range name their field") {

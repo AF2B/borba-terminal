@@ -47,7 +47,8 @@ int main(int argc, char** argv) {
         return cli.error().code;
     }
 
-    const borba::app::Environment environment{variable("XDG_CONFIG_HOME"), variable("HOME")};
+    const borba::app::Environment environment{
+        variable("XDG_CONFIG_HOME"), variable("XDG_STATE_HOME"), variable("HOME")};
     const borba::app::InteractiveRunner interactive{
         .stdout_is_terminal = ::isatty(STDOUT_FILENO) != 0,
         .live = borba::app::run_live,

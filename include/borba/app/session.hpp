@@ -12,6 +12,7 @@
 #include <string>
 #include <vector>
 
+#include "borba/app/alert_watcher.hpp"
 #include "borba/app/config.hpp"
 #include "borba/app/worker.hpp"
 #include "borba/tui/app.hpp"
@@ -110,9 +111,15 @@ private:
     void drain_events();
     void export_current(const tui::ExportRequest& request);
     void refuse_on_recording();
+    void fire_due_alerts();
+    void save_alert_settings(const tui::AlertSettings& settings);
+    void test_alert_action(const tui::AlertSettings& settings);
 
     tui::App app_;
     Events events_;
+    tui::AlertSettings alert_settings_;
+    AlertWatcher watcher_;
+    std::optional<std::string> state_file_;
     std::optional<Replay> replay_;
     TerminalGate gate_;
 };

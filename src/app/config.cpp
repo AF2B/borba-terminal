@@ -5,10 +5,12 @@
 #include <filesystem>
 #include <format>
 #include <functional>
+#include <sstream>
 #include <utility>
 
 #include <toml++/toml.hpp>
 
+#include "borba/app/private_file.hpp"
 #include "borba/sources/files.hpp"
 
 namespace borba::app {
@@ -28,11 +30,11 @@ constexpr std::uint64_t DEFAULT_ALERT_PRESSURE_PERCENT = 20;
 constexpr std::uint64_t DEFAULT_ALERT_TEMPERATURE = 85;
 constexpr std::uint64_t MIN_PERCENT = 1;
 constexpr std::uint64_t MAX_PERCENT = 100;
-constexpr std::uint64_t MIN_ALERT_TEMPERATURE = 30;
-constexpr std::uint64_t MAX_ALERT_TEMPERATURE = 120;
 constexpr std::string_view CONFIG_DIR = "borba-terminal";
 constexpr std::string_view CONFIG_FILE = "config.toml";
 constexpr std::string_view USER_CONFIG_DIR = ".config";
+constexpr std::string_view USER_STATE_DIR = ".local/state";
+constexpr std::string_view SETTINGS_FILE = "settings.toml";
 constexpr std::string_view THEME_BORBA = "borba";
 constexpr std::string_view THEME_ANSI = "ansi";
 
@@ -99,6 +101,29 @@ public:
         return std::unexpected(wrong_type(key, *node, R"("borba" or "ansi")"));
     }
 
+    [[nodiscard]] std::expected<std::optional<std::vector<std::string>>, ConfigError>
+    string_list(std::string_view key) {
+        known_.push_back(key);
+        const toml::node* node = table_.get().get(key);
+        if (node == nullptr) {
+            return std::optional<std::vector<std::string>>{};
+        }
+        const toml::array* array = node->as_array();
+        if (array == nullptr) {
+            return std::unexpected(wrong_type(key, *node, "a list of strings"));
+        }
+        std::vector<std::string> words;
+        words.reserve(array->size());
+        for (const toml::node& item : *array) {
+            const toml::value<std::string>* text = item.as_string();
+            if (text == nullptr) {
+                return std::unexpected(wrong_type(key, item, "a list of strings"));
+            }
+            words.push_back(text->get());
+        }
+        return std::optional<std::vector<std::string>>{std::move(words)};
+    }
+
     [[nodiscard]] const toml::table* subtable(std::string_view key) {
         known_.push_back(key);
         const toml::node* node = table_.get().get(key);
@@ -156,11 +181,23 @@ read_alerts(const toml::table& table, std::string_view path) {
              read(alerts.swap_percent, "swap_percent"),
              read(alerts.pressure_percent, "pressure_percent"),
              read(alerts.temperature_celsius, "temperature_celsius"),
+             read(alerts.sustain_seconds, "sustain_seconds"),
+             read(alerts.cooldown_seconds, "cooldown_seconds"),
          }) {
         if (failure.has_value()) {
             return std::unexpected(*failure);
         }
     }
+    const auto notify = reader.boolean("notify");
+    if (!notify.has_value()) {
+        return std::unexpected(notify.error());
+    }
+    alerts.notify = *notify;
+    const auto command = reader.string_list("on_alert");
+    if (!command.has_value()) {
+        return std::unexpected(command.error());
+    }
+    alerts.on_alert = *command;
     if (const auto unknown = reader.unknown_key()) {
         return std::unexpected(*unknown);
     }
@@ -185,7 +222,7 @@ percent(std::string_view field, const std::optional<std::uint64_t>& value, std::
     return static_cast<std::uint32_t>(*checked);
 }
 
-std::expected<tui::AlertThresholds, ConfigError>
+std::expected<tui::AlertSettings, ConfigError>
 resolve_alerts(const std::optional<AlertsFile>& file) {
     const AlertsFile none;
     const AlertsFile& alerts = file.has_value() ? *file : none;
@@ -200,25 +237,36 @@ resolve_alerts(const std::optional<AlertsFile>& file) {
     const auto temperature = within(
         "alerts.temperature_celsius",
         alerts.temperature_celsius.value_or(DEFAULT_ALERT_TEMPERATURE),
-        MIN_ALERT_TEMPERATURE,
-        MAX_ALERT_TEMPERATURE);
-    if (!cpu.has_value()) {
-        return std::unexpected(cpu.error());
+        static_cast<std::uint64_t>(tui::MIN_ALERT_TEMPERATURE),
+        static_cast<std::uint64_t>(tui::MAX_ALERT_TEMPERATURE));
+    const auto sustain = within(
+        "alerts.sustain_seconds",
+        alerts.sustain_seconds.value_or(tui::DEFAULT_SUSTAIN_SECONDS),
+        0,
+        tui::MAX_SUSTAIN_SECONDS);
+    const auto cooldown = within(
+        "alerts.cooldown_seconds",
+        alerts.cooldown_seconds.value_or(tui::DEFAULT_COOLDOWN_SECONDS),
+        0,
+        tui::MAX_COOLDOWN_SECONDS);
+    for (const auto* checked : {&cpu, &memory, &swap, &pressure}) {
+        if (!checked->has_value()) {
+            return std::unexpected(checked->error());
+        }
     }
-    if (!memory.has_value()) {
-        return std::unexpected(memory.error());
+    for (const auto* checked : {&temperature, &sustain, &cooldown}) {
+        if (!checked->has_value()) {
+            return std::unexpected(checked->error());
+        }
     }
-    if (!swap.has_value()) {
-        return std::unexpected(swap.error());
-    }
-    if (!pressure.has_value()) {
-        return std::unexpected(pressure.error());
-    }
-    if (!temperature.has_value()) {
-        return std::unexpected(temperature.error());
-    }
-    return tui::AlertThresholds::from_percent(
-        *cpu, *memory, *swap, *pressure, static_cast<std::int32_t>(*temperature));
+    return tui::AlertSettings{
+        .thresholds = tui::AlertThresholds::from_percent(
+            *cpu, *memory, *swap, *pressure, static_cast<std::int32_t>(*temperature)),
+        .sustain_seconds = static_cast<std::uint32_t>(*sustain),
+        .cooldown_seconds = static_cast<std::uint32_t>(*cooldown),
+        .notify = alerts.notify.value_or(false),
+        .command = alerts.on_alert.value_or(std::vector<std::string>{}),
+    };
 }
 
 tui::ThemeKind kind_of(ThemeName name) noexcept {
@@ -277,6 +325,176 @@ std::optional<std::string> default_path(
         return std::nullopt;
     }
     return (*base / CONFIG_DIR / CONFIG_FILE).string();
+}
+
+std::optional<std::string> default_state_path(
+    std::optional<std::string_view> xdg_state_home, std::optional<std::string_view> home) {
+    const auto usable = [](const std::optional<std::string_view>& value) {
+        return value.has_value() && !value->empty();
+    };
+    const std::optional<std::filesystem::path> base = [&] -> std::optional<std::filesystem::path> {
+        if (xdg_state_home.has_value() && usable(xdg_state_home)) {
+            return std::filesystem::path(std::string(*xdg_state_home));
+        }
+        if (home.has_value() && usable(home)) {
+            return std::filesystem::path(std::string(*home)) / USER_STATE_DIR;
+        }
+        return std::nullopt;
+    }();
+    if (!base.has_value()) {
+        return std::nullopt;
+    }
+    return (*base / CONFIG_DIR / SETTINGS_FILE).string();
+}
+
+FileConfig merge_config(const FileConfig& base, const FileConfig& overlay) {
+    const auto pick = [](const auto& lower, const auto& upper) {
+        return upper.has_value() ? upper : lower;
+    };
+    FileConfig merged;
+    merged.interval_ms = pick(base.interval_ms, overlay.interval_ms);
+    merged.theme = pick(base.theme, overlay.theme);
+    merged.tree = pick(base.tree, overlay.tree);
+    merged.show_package = pick(base.show_package, overlay.show_package);
+    merged.mouse = pick(base.mouse, overlay.mouse);
+    merged.history = pick(base.history, overlay.history);
+    if (!base.alerts.has_value() && !overlay.alerts.has_value()) {
+        return merged;
+    }
+    const AlertsFile none;
+    const AlertsFile& lower = base.alerts.has_value() ? *base.alerts : none;
+    const AlertsFile& upper = overlay.alerts.has_value() ? *overlay.alerts : none;
+    AlertsFile alerts;
+    alerts.cpu_percent = pick(lower.cpu_percent, upper.cpu_percent);
+    alerts.memory_percent = pick(lower.memory_percent, upper.memory_percent);
+    alerts.swap_percent = pick(lower.swap_percent, upper.swap_percent);
+    alerts.pressure_percent = pick(lower.pressure_percent, upper.pressure_percent);
+    alerts.temperature_celsius = pick(lower.temperature_celsius, upper.temperature_celsius);
+    alerts.sustain_seconds = pick(lower.sustain_seconds, upper.sustain_seconds);
+    alerts.cooldown_seconds = pick(lower.cooldown_seconds, upper.cooldown_seconds);
+    alerts.notify = pick(lower.notify, upper.notify);
+    alerts.on_alert = pick(lower.on_alert, upper.on_alert);
+    merged.alerts = alerts;
+    return merged;
+}
+
+namespace {
+
+/// Every value of `settings`, as the keys of the file.
+AlertsFile alerts_file_of(const tui::AlertSettings& settings) {
+    AlertsFile file;
+    for (const tui::AlertField field : tui::ALL_ALERT_FIELDS) {
+        put_alert_field(file, field, settings);
+    }
+    return file;
+}
+
+std::expected<void, ConfigError>
+write_alerts_file(const std::string& path, const AlertsFile& file) {
+    const auto failed = [&path](int code) {
+        return std::unexpected(ConfigError{config_error::Read{path, sources::IoFailure{code}}});
+    };
+    toml::table alerts;
+    const auto put = [&alerts](std::string_view key, const std::optional<std::uint64_t>& value) {
+        if (value.has_value()) {
+            alerts.insert_or_assign(std::string(key), static_cast<std::int64_t>(*value));
+        }
+    };
+    put("cpu_percent", file.cpu_percent);
+    put("memory_percent", file.memory_percent);
+    put("swap_percent", file.swap_percent);
+    put("pressure_percent", file.pressure_percent);
+    put("temperature_celsius", file.temperature_celsius);
+    put("sustain_seconds", file.sustain_seconds);
+    put("cooldown_seconds", file.cooldown_seconds);
+    if (file.notify.has_value()) {
+        alerts.insert_or_assign("notify", *file.notify);
+    }
+    if (file.on_alert.has_value()) {
+        toml::array command;
+        for (const std::string& word : *file.on_alert) {
+            command.push_back(word);
+        }
+        alerts.insert_or_assign("on_alert", std::move(command));
+    }
+    toml::table root;
+    root.insert_or_assign("alerts", std::move(alerts));
+    std::ostringstream text;
+    text << "# Written by borbaterminal when alerts are adjusted; it overrides config.toml.\n"
+         << root << '\n';
+
+    const std::filesystem::path target(path);
+    std::error_code error;
+    std::filesystem::create_directories(target.parent_path(), error);
+    if (error) {
+        return failed(error.value());
+    }
+    const std::string temporary = path + ".tmp";
+    std::filesystem::remove(temporary, error);
+    auto file_handle = PrivateFile::create_new(temporary);
+    if (!file_handle.has_value()) {
+        return failed(file_handle.error().code);
+    }
+    if (const auto written = file_handle->write_all(text.str()); !written.has_value()) {
+        return failed(written.error().code);
+    }
+    std::filesystem::rename(temporary, target, error);
+    if (error) {
+        return failed(error.value());
+    }
+    return {};
+}
+
+} // namespace
+
+void put_alert_field(AlertsFile& file, tui::AlertField field, const tui::AlertSettings& settings) {
+    const auto number = tui::alert_field_number(settings, field);
+    const auto widened = number.has_value() ? std::optional<std::uint64_t>(*number) : std::nullopt;
+    switch (field) {
+    case tui::AlertField::Cpu:
+        file.cpu_percent = widened;
+        break;
+    case tui::AlertField::Memory:
+        file.memory_percent = widened;
+        break;
+    case tui::AlertField::Swap:
+        file.swap_percent = widened;
+        break;
+    case tui::AlertField::Pressure:
+        file.pressure_percent = widened;
+        break;
+    case tui::AlertField::Temperature:
+        file.temperature_celsius = widened;
+        break;
+    case tui::AlertField::Sustain:
+        file.sustain_seconds = widened;
+        break;
+    case tui::AlertField::Cooldown:
+        file.cooldown_seconds = widened;
+        break;
+    case tui::AlertField::Notify:
+        file.notify = settings.notify;
+        break;
+    case tui::AlertField::Action:
+        file.on_alert = settings.command;
+        break;
+    }
+}
+
+std::expected<void, ConfigError>
+save_alert_settings(const std::string& path, const tui::AlertSettings& settings) {
+    return write_alerts_file(path, alerts_file_of(settings));
+}
+
+std::expected<void, ConfigError> save_alert_field(
+    const std::string& path, tui::AlertField field, const tui::AlertSettings& settings) {
+    auto kept = load_config(path);
+    if (!kept.has_value()) {
+        return std::unexpected(kept.error());
+    }
+    AlertsFile alerts = kept->alerts.value_or(AlertsFile{});
+    put_alert_field(alerts, field, settings);
+    return write_alerts_file(path, alerts);
 }
 
 std::expected<FileConfig, ConfigError> parse_config(std::string_view text, std::string_view path) {
@@ -384,6 +602,7 @@ resolve_settings(const FileConfig& file, const Overrides& overrides) {
         .mouse = !overrides.no_mouse && file.mouse.value_or(true),
         .history_len = static_cast<std::size_t>(*history),
         .alerts = *alerts,
+        .state_file = std::nullopt,
     };
 }
 

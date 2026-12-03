@@ -89,6 +89,22 @@ std::expected<Cli, CliExit> parse_cli(std::span<const std::string_view> argument
         ->required()
         ->type_name(std::string(SUBCOMMAND_REQUIRED_FILE));
 
+    CLI::App* alerts = app.add_subcommand("alerts", "Show or change the alert settings");
+    alerts->require_subcommand(1, 1);
+    const CLI::App* alerts_show =
+        alerts->add_subcommand("show", "Print the alert settings in force");
+    CLI::App* alerts_set = alerts->add_subcommand("set", "Change one alert setting and keep it");
+    std::string alert_key;
+    std::string alert_value;
+    alerts_set
+        ->add_option(
+            "key",
+            alert_key,
+            "cpu, memory, swap, pressure, temperature, sustain, cooldown, notify or command")
+        ->required();
+    alerts_set->add_option("value", alert_value, "The new value; quote it when it has spaces")
+        ->required();
+
     CLI::App* completions = app.add_subcommand("completions", "Print a shell completion script");
     std::string shell_name;
     completions->add_option("shell", shell_name, "Shell to generate the script for")
@@ -129,6 +145,12 @@ std::expected<Cli, CliExit> parse_cli(std::span<const std::string_view> argument
         command = subcommand::Record{record_file, samples, record_commands};
     } else if (replay->parsed()) {
         command = subcommand::Replay{replay_file};
+    } else if (alerts->parsed()) {
+        if (alerts_show->parsed()) {
+            command = subcommand::AlertsShow{};
+        } else if (alerts_set->parsed()) {
+            command = subcommand::AlertsSet{alert_key, alert_value};
+        }
     } else if (completions->parsed()) {
         const std::optional<Shell> shell = shell_of(shell_name);
         if (!shell.has_value()) {
