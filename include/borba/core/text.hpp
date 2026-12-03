@@ -174,6 +174,9 @@ void append_utf8(std::string& text, char32_t code_point);
 /// Lower-cases the ASCII letters of `text`.
 [[nodiscard]] std::string to_lower_ascii(std::string_view text);
 
+/// Upper-cases the ASCII letters of `text`.
+[[nodiscard]] std::string to_upper_ascii(std::string_view text);
+
 /// Replaces every occurrence of `from` with `to`.
 ///
 /// @param text the text to rewrite

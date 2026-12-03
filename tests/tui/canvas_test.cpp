@@ -90,5 +90,22 @@ TEST_CASE("canvas: the Borba palette matches the design tokens") {
     CHECK(Theme::of(ThemeKind::Ansi).background == Color::named(Color::Kind::Reset));
 }
 
+TEST_CASE("canvas: reversed is part of a style and survives patching") {
+    const Style plain;
+    const Style reversed = plain.reversed();
+    CHECK_FALSE(plain.is_reversed());
+    CHECK(reversed.is_reversed());
+    CHECK(plain.patched(reversed).is_reversed());
+    CHECK(reversed.patched(plain).is_reversed());
+}
+
+TEST_CASE("canvas: draw_lines skips the first lines when scrolled") {
+    Canvas canvas(6, 2);
+    const std::vector<Line> lines = {Line::plain("one"), Line::plain("two"), Line::plain("three")};
+    canvas.draw_lines(Rect{0, 0, 6, 2}, lines, 1);
+    CHECK(canvas.row_text(0).starts_with("two"));
+    CHECK(canvas.row_text(1).starts_with("three"));
+}
+
 } // namespace
 } // namespace borba::tui

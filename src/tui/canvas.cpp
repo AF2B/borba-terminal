@@ -185,11 +185,15 @@ void Canvas::draw_line(Rect area, const Line& line, Alignment alignment) {
     }
 }
 
-void Canvas::draw_lines(Rect area, const std::vector<Line>& lines) {
-    const std::size_t rows = std::min<std::size_t>(lines.size(), area.height);
+void Canvas::draw_lines(Rect area, const std::vector<Line>& lines, std::size_t first_line) {
+    if (first_line >= lines.size()) {
+        return;
+    }
+    const std::size_t rows = std::min<std::size_t>(lines.size() - first_line, area.height);
     for (std::size_t index = 0; index < rows; ++index) {
         draw_line(
-            {area.x, static_cast<std::uint16_t>(area.y + index), area.width, 1}, lines[index]);
+            {area.x, static_cast<std::uint16_t>(area.y + index), area.width, 1},
+            lines[first_line + index]);
     }
 }
 

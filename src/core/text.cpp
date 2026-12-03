@@ -223,6 +223,15 @@ std::string to_lower_ascii(std::string_view text) {
     return lowered;
 }
 
+std::string to_upper_ascii(std::string_view text) {
+    std::string raised(text);
+    std::ranges::transform(raised, raised.begin(), [](char character) {
+        return character >= 'a' && character <= 'z' ? static_cast<char>(character - 'a' + 'A')
+                                                    : character;
+    });
+    return raised;
+}
+
 std::string replace_all(std::string_view text, std::string_view from, std::string_view to) {
     if (from.empty()) {
         return std::string(text);
