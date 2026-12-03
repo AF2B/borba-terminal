@@ -1,6 +1,8 @@
 #include "borba/tui/app.hpp"
 
 #include <algorithm>
+#include <array>
+#include <charconv>
 #include <compare>
 #include <cstdlib>
 #include <unordered_set>
@@ -14,6 +16,7 @@ namespace borba::tui {
 
 namespace {
 
+constexpr std::size_t PID_DIGITS = 10; // a 32-bit identifier has at most ten decimal digits
 constexpr unsigned char UTF8_CONTINUATION_MASK = 0xC0;
 constexpr unsigned char UTF8_CONTINUATION_BITS = 0x80;
 
@@ -24,6 +27,40 @@ template <typename Value> int three_way(const Value& left, const Value& right) {
         return -1;
     }
     return std::is_gt(order) ? 1 : 0;
+}
+
+/// One row waiting to be placed in order: the number it sorts by, copied out of the row.
+struct RankedRow {
+    std::uint64_t key;
+    std::uint32_t pid;
+    std::size_t index;
+};
+
+/// The number a row sorts by; the command column sorts by text, so it has no number.
+std::uint64_t sort_key_of(const ProcessRow& process, SortKey sort) noexcept {
+    switch (sort) {
+    case SortKey::Cpu:
+        return process.cpu.get();
+    case SortKey::Memory:
+        return process.memory.get();
+    case SortKey::Pid:
+        return process.pid.get();
+    case SortKey::Command:
+        return 0;
+    }
+    std::unreachable();
+}
+
+/// Whether `left` goes before `right`, given how their keys compared; ties go by PID, always
+/// ascending.
+bool goes_before(int ordering, bool descending, const RankedRow& left, const RankedRow& right) {
+    if (descending) {
+        ordering = -ordering;
+    }
+    if (ordering != 0) {
+        return ordering < 0;
+    }
+    return left.pid < right.pid;
 }
 
 /// Whether `byte` is the second or later byte of a UTF-8 character.
@@ -54,11 +91,15 @@ std::size_t move_by(std::size_t current, std::ptrdiff_t delta, std::size_t last)
 }
 
 bool matches_filter(const ProcessRow& process, std::string_view needle) {
-    const auto has = [needle](std::string_view text) {
-        return core::to_lower_ascii(text).contains(needle);
-    };
-    return has(process.command) || has(process.user) || has(process.unit) || has(process.package) ||
-           std::to_string(process.pid.get()).contains(needle);
+    std::array<char, PID_DIGITS> digits{};
+    const auto written =
+        std::to_chars(digits.data(), std::to_address(digits.end()), process.pid.get());
+    const std::string_view pid_text(
+        digits.data(), static_cast<std::size_t>(written.ptr - digits.data()));
+    return core::contains_ignoring_ascii_case(process.command, needle) ||
+           core::contains_ignoring_ascii_case(process.user, needle) ||
+           core::contains_ignoring_ascii_case(process.unit, needle) ||
+           core::contains_ignoring_ascii_case(process.package, needle) || pid_text.contains(needle);
 }
 
 std::optional<std::ptrdiff_t> nav_step(Key key) noexcept {
@@ -1002,36 +1043,6 @@ std::vector<VisibleRow> App::visible_processes() const {
     return cached_processes_;
 }
 
-bool App::compare(std::size_t left_index, std::size_t right_index) const {
-    if (left_index >= model.processes.size() || right_index >= model.processes.size()) {
-        return false;
-    }
-    const ProcessRow& left = model.processes[left_index];
-    const ProcessRow& right = model.processes[right_index];
-    int ordering = 0;
-    switch (sort) {
-    case SortKey::Cpu:
-        ordering = three_way(left.cpu, right.cpu);
-        break;
-    case SortKey::Memory:
-        ordering = three_way(left.memory, right.memory);
-        break;
-    case SortKey::Pid:
-        ordering = three_way(left.pid, right.pid);
-        break;
-    case SortKey::Command:
-        ordering = three_way(left.command, right.command);
-        break;
-    }
-    if (descending) {
-        ordering = -ordering;
-    }
-    if (ordering != 0) {
-        return ordering < 0;
-    }
-    return left.pid < right.pid;
-}
-
 std::vector<VisibleRow> App::compute_visible_processes() const {
     const std::string needle = core::to_lower_ascii(core::trim(filter));
     std::vector<bool> matching(model.processes.size(), false);
@@ -1054,17 +1065,32 @@ std::vector<VisibleRow> App::compute_visible_processes() const {
         return rows;
     }
 
-    std::vector<std::size_t> indices;
+    // The keys are read once into a compact array, so sorting does not chase the rows around.
+    std::vector<RankedRow> ranked;
+    ranked.reserve(matching.size());
     for (std::size_t index = 0; index < matching.size(); ++index) {
         if (matching[index]) {
-            indices.push_back(index);
+            ranked.push_back(
+                {sort_key_of(model.processes[index], sort),
+                 model.processes[index].pid.get(),
+                 index});
         }
     }
-    std::ranges::sort(
-        indices, [this](std::size_t left, std::size_t right) { return compare(left, right); });
-    rows.reserve(indices.size());
-    for (const std::size_t index : indices) {
-        rows.push_back({index, 0});
+    if (sort == SortKey::Command) {
+        std::ranges::sort(ranked, [this](const RankedRow& left, const RankedRow& right) {
+            const int ordering = three_way(
+                std::string_view(model.processes[left.index].command),
+                std::string_view(model.processes[right.index].command));
+            return goes_before(ordering, descending, left, right);
+        });
+    } else {
+        std::ranges::sort(ranked, [this](const RankedRow& left, const RankedRow& right) {
+            return goes_before(three_way(left.key, right.key), descending, left, right);
+        });
+    }
+    rows.reserve(ranked.size());
+    for (const RankedRow& row : ranked) {
+        rows.push_back({row.index, 0});
     }
     return rows;
 }
