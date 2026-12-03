@@ -327,7 +327,6 @@ private:
     void ensure_lists() const;
     [[nodiscard]] std::vector<VisibleRow> compute_visible_processes() const;
     [[nodiscard]] std::vector<std::size_t> compute_visible_units() const;
-    [[nodiscard]] bool compare(std::size_t left, std::size_t right) const;
 
     std::vector<Alert> alerts_;
     std::uint64_t model_version_ = 0;
