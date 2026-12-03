@@ -44,6 +44,7 @@ The top of the screen always shows per-core CPU, memory, swap, pressure stall (P
 | GPU | AMD, Intel and NVIDIA load, video memory, temperature | GPU tab (`8`) |
 | Containers | Podman and Docker: list, start, stop, restart, remove, logs | Containers tab (`9`), `a`, `l` |
 | Alerts | Header lists readings over their threshold on any tab | `[alerts]` in `config.toml` |
+| Alert actions | Desktop notification and a command when an alert lasts long enough; adjust everything on screen | `,` on any tab, `borbaterminal alerts set` |
 | Mouse | Click tabs, column titles and rows; wheel moves the selection | on by default, `--no-mouse` |
 | Export | Save the tab being shown as JSON | `e` |
 | Snapshot | One sample as JSON on standard output | `borbaterminal snapshot` |
@@ -95,6 +96,8 @@ borbaterminal replay trace.jsonl               # look at it on screen; Space pau
 | `borbaterminal record <FILE> [-n <SAMPLES>] [--with-commands]` | Record samples (default 60, one per interval) to a new JSON Lines file |
 | `borbaterminal replay <FILE>` | Open the screen over a recording |
 | `borbaterminal completions <SHELL>` | Print a completion script (`bash`, `zsh`, `fish`) |
+| `borbaterminal alerts show` | Print the alert settings in force |
+| `borbaterminal alerts set <KEY> <VALUE>` | Change one alert setting and keep it (see Alerts) |
 | `borbaterminal man` | Print the manual page |
 | `borbaterminal --help`, `borbaterminal <COMMAND> --help` | Show help |
 
@@ -129,6 +132,7 @@ borbaterminal replay trace.jsonl               # look at it on screen; Space pau
 | `u` | Pacman tab: choose what to update (repositories, AUR helpers) |
 | `D` | Pacman tab: Update Doctor, what to know before and after updating |
 | `s` / `d` / `p` / `x` | Pacman tab: take a snapshot / diff the `.pacnew` files / merge them with `pacdiff` / restart the services that use a replaced library |
+| `,` | alert settings: levels, duration, notification and command |
 | `e` | export the tab being shown to a JSON file |
 | `R` | rebuild the report of the current tab |
 | `Space` | pause |
@@ -159,6 +163,28 @@ From there: `s` takes a snapshot, `u` offers "snapshot, then update repositories
 
 The news comes from `archlinux.org` through `curl` (10-second limit); offline, the Doctor says so and still reports everything else.
 
+### Alerts
+
+The header lists every reading over its level, on any tab. Two more settings turn an alert into something that happens: it can **notify the desktop** (`notify-send`) and **run a command**, once the level has held for a while and not more often than a pause allows.
+
+Press `,` on any tab to adjust everything without leaving the program. Changes show at once; `Enter` saves, `Esc` goes back, `t` fires the notification and the command once with sample values so you can see them work. `↑↓` choose a row, `←→` adjust by a step, `e` types a value (digits start typing by themselves).
+
+The same from the command line:
+
+```bash
+borbaterminal alerts show                          # every setting in force
+borbaterminal alerts set cpu 85                    # CPU level, percent
+borbaterminal alerts set sustain 30                # must hold for 30 s
+borbaterminal alerts set notify on                 # desktop notification
+borbaterminal alerts set command 'logger -t borba "{kind} {value} (limit {threshold}): {top}"'
+```
+
+Keys: `cpu`, `memory`, `swap`, `pressure`, `temperature`, `sustain`, `cooldown`, `notify`, `command`. Values are checked like in the configuration file and refused with the accepted range.
+
+The command is a program and its arguments, **run without a shell**; double quotes keep spaces inside one argument. In an argument, `{kind}` (what the alert is about), `{value}` (the reading), `{threshold}` (the level) and `{top}` (the three heaviest processes for that resource) are replaced. It gets no input, its output is dropped, and it is ended after 10 seconds. Nothing runs while a recording is shown. A `cooldown` of 0 fires on every sample while the alert lasts.
+
+What you adjust is kept in `~/.local/state/borba-terminal/settings.toml` (`$XDG_STATE_HOME/borba-terminal/settings.toml`), never in your `config.toml`, and lies over it key by key. Command-line flags still win.
+
 ### Configuration
 
 `~/.config/borba-terminal/config.toml` (or `$XDG_CONFIG_HOME/borba-terminal/config.toml`); see `packaging/config.example.toml`. Every key is optional, unknown keys are rejected, and command-line flags win over the file. The `[alerts]` table sets the level at which each reading raises an alert.
@@ -176,6 +202,10 @@ The news comes from `archlinux.org` through `curl` (10-second limit); offline, t
 | `[alerts] swap_percent` | Swap in use, 1 to 100 | 90 |
 | `[alerts] pressure_percent` | Pressure stall (PSI, 10-second average), 1 to 100 | 20 |
 | `[alerts] temperature_celsius` | CPU temperature, 30 to 120 | 85 |
+| `[alerts] sustain_seconds` | How long a level must hold before the actions fire, 0 to 3600 | 0 |
+| `[alerts] cooldown_seconds` | Shortest pause between two firings of the same alert, 0 to 86400 | 300 |
+| `[alerts] notify` | Desktop notification (needs `notify-send`) | `false` |
+| `[alerts] on_alert` | Command to run, as a list of words | `[]` |
 
 ## Requirements
 

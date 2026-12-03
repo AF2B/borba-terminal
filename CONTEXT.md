@@ -43,8 +43,9 @@ Os arquivos ficam em `include/borba/<camada>/<nome>.hpp` e `src/<camada>/<nome>.
 - Contratos de tipo: `SocketState` (enum fechado), `SocketProtocol`, `GpuVendor`, `Report`/`ReportLine`/`ReportTone` (o que a tela recebe).
 
 ### Alertas
-- Responsabilidade: apontar leituras acima do limite (CPU, memória, swap, PSI, temperatura, units falhas) no cabeçalho de qualquer aba e anunciar cada alerta novo uma vez.
-- Arquivos principais: `tui/alerts` (`evaluate_alerts`, `AlertThresholds`, `AlertKind`); os limites vêm da tabela `[alerts]` do TOML.
+- Responsabilidade: apontar leituras acima do limite (CPU, memória, swap, PSI, temperatura, units falhas) no cabeçalho de qualquer aba e anunciar cada alerta novo uma vez; além disso, quando o alerta dura o bastante, notificar o desktop e/ou rodar um comando.
+- Arquivos principais: `tui/alerts` (`evaluate`, `AlertThresholds`, `AlertSettings`, `AlertField` e a validação de cada valor), `tui/dialog` (`SettingsDialog`, a tela de ajustes), `app/alert_watcher` (conta amostras de duração e pausa, sem relógio), `app/alert_action` (`run_alert_action`: `notify-send` e o comando, sem shell, com limite de 10 s), `app/config` (`[alerts]`, camada `settings.toml`, `save_alert_settings`, `save_alert_field`), `core/command_line` (comando como uma linha com aspas).
+- Contratos de tipo: `AlertSettings` (limites, duração, pausa, notificação, comando), `Firing` (o alerta que disparou), `command::SaveAlertSettings`/`TestAlertAction`. Os limites vêm da tabela `[alerts]` do TOML; o que se ajusta na tela ou por `alerts set` vai para `settings.toml` (estado, `0600`), por cima do `config.toml`, que nunca é reescrito.
 
 ### Containers e atualização de pacotes
 - Responsabilidade: listar containers (rodando ou parados) de cada runtime instalado e agir sobre eles; descobrir as fontes de atualização (repositórios, cada helper do AUR) e montar o comando de atualização.
@@ -113,6 +114,8 @@ Convenções que o compilador cobra (`-Werror`): `-Wswitch-enum` (todo `switch` 
 
 ## Decisões Relevantes
 
+- Ajustar alertas pela tela aplica na hora (a `App` guarda a cópia de trabalho do diálogo em `config.alerts` e a desfaz no Esc); só Enter grava. O arquivo de estado é separado porque reescrever o `config.toml` apagaria os comentários do usuário.
+- O comando de alerta roda por `posix_spawnp` com os argumentos já expandidos: nome de processo é dado, nunca código. Marcadores substituídos: `{kind}`, `{value}`, `{threshold}`, `{top}`.
 - Threads e fila própria da `std`, sem runtime async: a leitura de procfs é bloqueante e rápida. Threads de uma tarefa só (relatórios, ações) são desanexadas e entregam por `EventQueue`; a fila fechada recusa envios, e o `main` sai com `std::quick_exit` para não esperar uma leitura lenta (ex.: notícias) nem rodar destrutores estáticos com threads vivas.
 - `systemctl` por processo filho em vez de D-Bus: sem dependência nova, ao custo de um processo por consulta.
 - Banco do pacman lido à mão em vez de `libalpm`: evita linkar a biblioteca e depender da versão do pacman.
