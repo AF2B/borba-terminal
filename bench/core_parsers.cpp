@@ -17,7 +17,7 @@ namespace borba::core {
 namespace {
 
 constexpr std::string_view STAT_LINE =
-    "5120 (rustc) R 2051 5120 2051 34817 5120 4194560 98765 0 12 0 6420 311 0 0 20 0 12 0 "
+    "5120 (compiler) R 2051 5120 2051 34817 5120 4194560 98765 0 12 0 6420 311 0 0 20 0 12 0 "
     "4012345 1030000000 251000 18446744073709551615 1 1 0 0 0 0 0 4096 17 3 0 0 0 0 0 0 0 0 0 0 "
     "0 0 0";
 constexpr std::string_view MEMINFO =

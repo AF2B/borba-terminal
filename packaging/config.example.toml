@@ -1,4 +1,4 @@
-# borbatop configuration: copy to ~/.config/borbatop/config.toml
+# borba-terminal configuration: copy to ~/.config/borba-terminal/config.toml
 # Every key is optional; unknown keys are rejected. Command-line flags win over this file.
 
 # Time between samples, in milliseconds (200 to 10000).

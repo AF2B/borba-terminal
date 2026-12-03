@@ -46,11 +46,11 @@ TEST_CASE("updater: a snapshot comes before the upgrade and each tool has its ow
     CHECK(
         texts(update_request::RepositoriesAfterSnapshot{"snapper"}) ==
         std::vector<std::string>{
-            "sudo snapper create --description borbatop: before update", "sudo pacman -Syu"});
+            "sudo snapper create --description terminal: before update", "sudo pacman -Syu"});
     CHECK(
         texts(update_request::Snapshot{"timeshift"}) ==
         std::vector<std::string>{
-            "sudo timeshift --create --comments borbatop: before update --tags D"});
+            "sudo timeshift --create --comments terminal: before update --tags D"});
 }
 
 TEST_CASE("updater: only known snapshot tools are run") {
