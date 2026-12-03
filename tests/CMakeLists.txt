@@ -10,3 +10,4 @@ endfunction()
 
 borba_test_suite(core borba_core)
 borba_test_suite(sources borba_sources)
+borba_test_suite(tui borba_tui)

@@ -1,0 +1,253 @@
+#include "borba/tui/canvas.hpp"
+
+#include <algorithm>
+
+#include "borba/core/text.hpp"
+
+namespace borba::tui {
+
+namespace {
+
+constexpr std::string_view TOP_LEFT = "┌";
+constexpr std::string_view TOP_RIGHT = "┐";
+constexpr std::string_view BOTTOM_LEFT = "└";
+constexpr std::string_view BOTTOM_RIGHT = "┘";
+constexpr std::string_view HORIZONTAL = "─";
+constexpr std::string_view VERTICAL = "│";
+constexpr std::uint16_t PERCENT_SCALE = 100;
+constexpr std::uint16_t BORDER = 1;
+
+} // namespace
+
+std::size_t Line::width() const {
+    std::size_t total = 0;
+    for (const Span& span : spans) {
+        total += core::display_width(span.text);
+    }
+    return total;
+}
+
+std::string Line::text() const {
+    std::string joined;
+    for (const Span& span : spans) {
+        joined += span.text;
+    }
+    return joined;
+}
+
+Rect Rect::shrunk(std::uint16_t horizontal, std::uint16_t vertical) const noexcept {
+    const auto twice_horizontal = static_cast<std::uint32_t>(horizontal) * 2U;
+    const auto twice_vertical = static_cast<std::uint32_t>(vertical) * 2U;
+    if (twice_horizontal >= width || twice_vertical >= height) {
+        return {
+            static_cast<std::uint16_t>(x + std::min(horizontal, width)),
+            static_cast<std::uint16_t>(y + std::min(vertical, height)),
+            0,
+            0};
+    }
+    return {
+        static_cast<std::uint16_t>(x + horizontal),
+        static_cast<std::uint16_t>(y + vertical),
+        static_cast<std::uint16_t>(width - twice_horizontal),
+        static_cast<std::uint16_t>(height - twice_vertical),
+    };
+}
+
+std::vector<Rect>
+split(Direction direction, const std::vector<Constraint>& constraints, Rect area) {
+    const std::uint16_t total = direction == Direction::Vertical ? area.height : area.width;
+
+    std::vector<std::uint16_t> sizes(constraints.size(), 0);
+    std::uint32_t remaining = total;
+    std::size_t flexible = 0;
+    for (std::size_t index = 0; index < constraints.size(); ++index) {
+        const Constraint& constraint = constraints[index];
+        if (constraint.kind == Constraint::Kind::Min) {
+            ++flexible;
+            continue;
+        }
+        const std::uint32_t wanted =
+            constraint.kind == Constraint::Kind::Length
+                ? constraint.value
+                : static_cast<std::uint32_t>(total) * constraint.value / PERCENT_SCALE;
+        const std::uint32_t given = std::min(wanted, remaining);
+        sizes[index] = static_cast<std::uint16_t>(given);
+        remaining -= given;
+    }
+    if (flexible > 0) {
+        // Each flexible part first gets its minimum while room lasts, then they share the rest.
+        for (std::size_t index = 0; index < constraints.size(); ++index) {
+            if (constraints[index].kind != Constraint::Kind::Min) {
+                continue;
+            }
+            const std::uint32_t given =
+                std::min<std::uint32_t>(constraints[index].value, remaining);
+            sizes[index] = static_cast<std::uint16_t>(given);
+            remaining -= given;
+        }
+        std::size_t served = 0;
+        for (std::size_t index = 0; index < constraints.size(); ++index) {
+            if (constraints[index].kind != Constraint::Kind::Min) {
+                continue;
+            }
+            const std::size_t left_to_serve = flexible - served;
+            const auto extra = static_cast<std::uint32_t>(remaining / left_to_serve);
+            sizes[index] = static_cast<std::uint16_t>(sizes[index] + extra);
+            remaining -= extra;
+            ++served;
+        }
+    }
+
+    std::vector<Rect> parts;
+    parts.reserve(constraints.size());
+    std::uint16_t offset = 0;
+    for (const std::uint16_t size : sizes) {
+        if (direction == Direction::Vertical) {
+            parts.push_back(
+                {area.x, static_cast<std::uint16_t>(area.y + offset), area.width, size});
+        } else {
+            parts.push_back(
+                {static_cast<std::uint16_t>(area.x + offset), area.y, size, area.height});
+        }
+        offset = static_cast<std::uint16_t>(offset + size);
+    }
+    return parts;
+}
+
+Canvas::Canvas(std::uint16_t width, std::uint16_t height)
+    : width_(width)
+    , height_(height)
+    , cells_(static_cast<std::size_t>(width) * height) {}
+
+Cell* Canvas::at(std::uint16_t column, std::uint16_t row) noexcept {
+    if (column >= width_ || row >= height_) {
+        return nullptr;
+    }
+    return &cells_[(static_cast<std::size_t>(row) * width_) + column];
+}
+
+const Cell& Canvas::cell(std::uint16_t column, std::uint16_t row) const noexcept {
+    if (column >= width_ || row >= height_) {
+        return blank_;
+    }
+    return cells_[(static_cast<std::size_t>(row) * width_) + column];
+}
+
+void Canvas::paint(Rect area, const Style& style) {
+    for (std::uint16_t row = area.y; row < area.y + area.height; ++row) {
+        for (std::uint16_t column = area.x; column < area.x + area.width; ++column) {
+            if (Cell* target = at(column, row)) {
+                target->style = target->style.patched(style);
+            }
+        }
+    }
+}
+
+void Canvas::clear(Rect area) {
+    for (std::uint16_t row = area.y; row < area.y + area.height; ++row) {
+        for (std::uint16_t column = area.x; column < area.x + area.width; ++column) {
+            if (Cell* target = at(column, row)) {
+                *target = Cell{};
+            }
+        }
+    }
+}
+
+std::uint16_t Canvas::write(
+    Rect area, std::uint16_t column, std::uint16_t row, std::string_view text, const Style& style) {
+    const std::uint32_t right_edge = static_cast<std::uint32_t>(area.x) + area.width;
+    const std::uint32_t bottom_edge = static_cast<std::uint32_t>(area.y) + area.height;
+    std::size_t position = 0;
+    std::uint32_t current = column;
+    while (position < text.size() && current < right_edge && row >= area.y && row < bottom_edge) {
+        const core::DecodedChar next = core::decode_utf8(text, position);
+        if (Cell* target = at(static_cast<std::uint16_t>(current), row)) {
+            target->glyph = std::string(text.substr(position, next.length));
+            target->style = target->style.patched(style);
+        }
+        position += next.length;
+        ++current;
+    }
+    return static_cast<std::uint16_t>(std::min<std::uint32_t>(current, UINT16_MAX));
+}
+
+void Canvas::draw_line(Rect area, const Line& line, Alignment alignment) {
+    if (area.width == 0 || area.height == 0) {
+        return;
+    }
+    const std::size_t width = line.width();
+    std::uint16_t column = area.x;
+    if (alignment == Alignment::Right && width < area.width) {
+        column = static_cast<std::uint16_t>(area.x + (area.width - width));
+    }
+    for (const Span& span : line.spans) {
+        column = write(area, column, area.y, span.text, span.style);
+    }
+}
+
+void Canvas::draw_lines(Rect area, const std::vector<Line>& lines) {
+    const std::size_t rows = std::min<std::size_t>(lines.size(), area.height);
+    for (std::size_t index = 0; index < rows; ++index) {
+        draw_line(
+            {area.x, static_cast<std::uint16_t>(area.y + index), area.width, 1}, lines[index]);
+    }
+}
+
+std::string Canvas::row_text(std::uint16_t row) const {
+    std::string text;
+    for (std::uint16_t column = 0; column < width_; ++column) {
+        text += cell(column, row).glyph;
+    }
+    return text;
+}
+
+std::string Canvas::to_text() const {
+    std::string text;
+    for (std::uint16_t row = 0; row < height_; ++row) {
+        std::string line = row_text(row);
+        while (line.ends_with(' ')) {
+            line.pop_back();
+        }
+        text += line;
+        text += '\n';
+    }
+    return text;
+}
+
+void Block::draw(Canvas& canvas, Rect area) const {
+    if (area.width == 0 || area.height == 0) {
+        return;
+    }
+    canvas.paint(area, fill);
+    const std::uint16_t last_column = static_cast<std::uint16_t>(area.x + area.width - 1);
+    const std::uint16_t last_row = static_cast<std::uint16_t>(area.y + area.height - 1);
+
+    const auto put =
+        [&canvas, &area, this](std::uint16_t column, std::uint16_t row, std::string_view glyph) {
+            canvas.write(area, column, row, glyph, border);
+        };
+    for (std::uint16_t column = area.x; column <= last_column; ++column) {
+        put(column, area.y, HORIZONTAL);
+        put(column, last_row, HORIZONTAL);
+    }
+    for (std::uint16_t row = area.y; row <= last_row; ++row) {
+        put(area.x, row, VERTICAL);
+        put(last_column, row, VERTICAL);
+    }
+    put(area.x, area.y, TOP_LEFT);
+    put(last_column, area.y, TOP_RIGHT);
+    put(area.x, last_row, BOTTOM_LEFT);
+    put(last_column, last_row, BOTTOM_RIGHT);
+
+    if (!title.empty() && area.width > 2 * BORDER) {
+        const Rect title_area{
+            static_cast<std::uint16_t>(area.x + BORDER),
+            area.y,
+            static_cast<std::uint16_t>(area.width - (2 * BORDER)),
+            1,
+        };
+        canvas.write(title_area, title_area.x, area.y, title, title_style);
+    }
+}
+
+} // namespace borba::tui
