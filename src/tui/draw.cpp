@@ -62,6 +62,7 @@ constexpr std::string_view ALERT_SEPARATOR = " · ";
 constexpr std::uint16_t JOURNAL_MARGIN_X = 4;
 constexpr std::uint16_t JOURNAL_MARGIN_Y = 2;
 constexpr std::size_t CORE_CELL_EXTRA = 11;
+constexpr std::size_t CORE_GAP = 2; // blank columns between the two columns of cores
 constexpr std::size_t MIN_BAR = 4;
 constexpr std::size_t MAX_BAR = 40;
 constexpr std::size_t MEMORY_BAR_RESERVED = 24;
@@ -261,7 +262,8 @@ void draw_cpu(Canvas& canvas, Rect area, const Model& model, const Styles& style
     const Rect inner = Block::inner(area);
 
     const std::size_t rows = std::min((model.cores.size() + 1) / 2, MAX_CORE_ROWS);
-    const std::size_t half = width_of(inner) / 2;
+    const std::size_t usable = width_of(inner) > CORE_GAP ? width_of(inner) - CORE_GAP : 0;
+    const std::size_t half = usable / 2;
     const std::size_t bar_width =
         std::clamp(half > CORE_CELL_EXTRA ? half - CORE_CELL_EXTRA : 0, MIN_BAR, MAX_BAR);
     std::vector<Line> lines;
@@ -269,7 +271,7 @@ void draw_cpu(Canvas& canvas, Rect area, const Model& model, const Styles& style
 
     for (std::size_t row = 0; row < rows; ++row) {
         std::vector<Span> spans = core_cell(model, row, bar_width, styles);
-        spans.push_back(Span::raw("  "));
+        spans.push_back(Span::raw(std::string(CORE_GAP, ' ')));
         std::vector<Span> second = core_cell(model, row + rows, bar_width, styles);
         spans.insert(spans.end(), second.begin(), second.end());
         lines.push_back(Line{std::move(spans)});
