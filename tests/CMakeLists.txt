@@ -1,0 +1,11 @@
+include(Catch)
+
+function(borba_test_suite name library)
+    file(GLOB suite_sources CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/${name}/*.cpp")
+    add_executable(borba_${name}_tests ${suite_sources})
+    target_link_libraries(borba_${name}_tests
+        PRIVATE ${library} borba_warnings Catch2::Catch2WithMain)
+    catch_discover_tests(borba_${name}_tests TEST_PREFIX "${name}.")
+endfunction()
+
+borba_test_suite(core borba_core)
