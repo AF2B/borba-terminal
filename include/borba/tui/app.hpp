@@ -79,9 +79,11 @@ template <typename Value> struct Progress {
     Kind kind = Kind::NotRequested;
     Value value{};
 
+    /// Whether the value has arrived.
     [[nodiscard]] bool is_loaded() const noexcept {
         return kind == Kind::Loaded;
     }
+    /// Whether the value was requested and has not arrived yet.
     [[nodiscard]] bool is_loading() const noexcept {
         return kind == Kind::Loading;
     }

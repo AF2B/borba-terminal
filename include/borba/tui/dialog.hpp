@@ -74,15 +74,23 @@ struct DialogOutcome {
     std::optional<Command> command;
     std::shared_ptr<const Dialog> next;
 
+    /// The dialog stays open and unchanged.
     [[nodiscard]] static DialogOutcome open() {
         return {Kind::Open, std::nullopt, nullptr};
     }
+    /// The dialog closes and nothing is done.
     [[nodiscard]] static DialogOutcome closed() {
         return {Kind::Closed, std::nullopt, nullptr};
     }
+    /// The dialog closes and the person's choice is carried out.
+    ///
+    /// @param command what the person confirmed
     [[nodiscard]] static DialogOutcome confirmed(Command command) {
         return {Kind::Confirmed, std::move(command), nullptr};
     }
+    /// The dialog is replaced by another one.
+    ///
+    /// @param next the dialog to show instead
     [[nodiscard]] static DialogOutcome switch_to(Dialog next);
 };
 
