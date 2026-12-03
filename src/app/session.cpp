@@ -53,7 +53,8 @@ struct Outcome {
 std::optional<Outcome> run_on_terminal(const std::vector<sources::UpdateCommand>& commands) {
     std::optional<Outcome> outcome;
     for (const sources::UpdateCommand& command : commands) {
-        std::cout << std::format("\nterminal: running `{}`\n\n", command.to_string()) << std::flush;
+        std::cout << std::format("\nborbaterminal: running `{}`\n\n", command.to_string())
+                  << std::flush;
         auto status = run_foreground(command);
         const bool worked = status.has_value() && status->success;
         outcome = Outcome{command, std::move(status)};
@@ -61,7 +62,7 @@ std::optional<Outcome> run_on_terminal(const std::vector<sources::UpdateCommand>
             break;
         }
     }
-    std::cout << "\nterminal: press Enter to return to the screen.\n" << std::flush;
+    std::cout << "\nborbaterminal: press Enter to return to the screen.\n" << std::flush;
     // Any answer, or none at all (input closed), brings the screen back.
     std::string ignored;
     std::getline(std::cin, ignored);

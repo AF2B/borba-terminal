@@ -23,9 +23,9 @@ build() {
   cmake --preset release -DCMAKE_INSTALL_PREFIX=/usr
   cmake --build --preset release
   for shell in bash zsh fish; do
-    build/release/src/app/terminal completions "$shell" > "terminal.$shell"
+    build/release/src/app/borbaterminal completions "$shell" > "borbaterminal.$shell"
   done
-  build/release/src/app/terminal man > terminal.1
+  build/release/src/app/borbaterminal man > borbaterminal.1
 }
 
 check() {
@@ -37,10 +37,10 @@ check() {
 package() {
   cd "borbatop-$pkgver"
   DESTDIR="$pkgdir" cmake --install build/release
-  install -Dm644 terminal.1 "$pkgdir/usr/share/man/man1/terminal.1"
-  install -Dm644 terminal.bash "$pkgdir/usr/share/bash-completion/completions/terminal"
-  install -Dm644 terminal.zsh "$pkgdir/usr/share/zsh/site-functions/_terminal"
-  install -Dm644 terminal.fish "$pkgdir/usr/share/fish/vendor_completions.d/terminal.fish"
+  install -Dm644 borbaterminal.1 "$pkgdir/usr/share/man/man1/borbaterminal.1"
+  install -Dm644 borbaterminal.bash "$pkgdir/usr/share/bash-completion/completions/borbaterminal"
+  install -Dm644 borbaterminal.zsh "$pkgdir/usr/share/zsh/site-functions/_borbaterminal"
+  install -Dm644 borbaterminal.fish "$pkgdir/usr/share/fish/vendor_completions.d/borbaterminal.fish"
   install -Dm644 packaging/config.example.toml "$pkgdir/usr/share/doc/$pkgname/config.example.toml"
   install -Dm644 LICENSE-MIT "$pkgdir/usr/share/licenses/$pkgname/LICENSE-MIT"
   install -Dm644 LICENSE-APACHE "$pkgdir/usr/share/licenses/$pkgname/LICENSE-APACHE"

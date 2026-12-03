@@ -28,4 +28,4 @@ if(BUILD_TESTING)
     add_subdirectory(bench)
 endif()
 
-install(TARGETS terminal RUNTIME DESTINATION bin)
+install(TARGETS borbaterminal RUNTIME DESTINATION bin)
