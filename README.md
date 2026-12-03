@@ -19,6 +19,7 @@ One screen for processes, systemd services, pacman, sockets, boot time, the syst
 | Logs | Errors and warnings of the system journal since boot. |
 | GPU | AMD, Intel and NVIDIA cards: load, video memory, temperature. |
 | Containers | Podman and Docker containers, running or stopped, with the CPU and memory of their processes. Start, stop, restart, remove and read logs. |
+| Recording | Time machine: keeps the last minutes of the machine in memory, lets you step back through them and save them as JSON Lines. Off until you turn it on. |
 
 The top of the screen always shows per-core CPU, memory, swap, pressure stall (PSI), load, uptime and temperature. When a reading goes over its threshold (CPU, memory, swap, pressure, temperature, failed units) the header lists it in red, whatever tab is open.
 
@@ -45,6 +46,7 @@ The top of the screen always shows per-core CPU, memory, swap, pressure stall (P
 | Containers | Podman and Docker: list, start, stop, restart, remove, logs | Containers tab (`9`), `a`, `l` |
 | Alerts | Header lists readings over their threshold on any tab | `[alerts]` in `config.toml` |
 | Alert actions | Desktop notification and a command when an alert lasts long enough; adjust everything on screen | `,` on any tab, `borbaterminal alerts set` |
+| Time machine | Record while the screen is open; browse the past; export it; optionally keep everything in a file | Recording tab (`0`): `g` on or off, `m` mode, `+` `-` window, `Enter` browse, `e` export |
 | Mouse | Click tabs, column titles and rows; wheel moves the selection | on by default, `--no-mouse` |
 | Export | Save the tab being shown as JSON | `e` |
 | Snapshot | One sample as JSON on standard output | `borbaterminal snapshot` |
@@ -119,7 +121,7 @@ borbaterminal replay trace.jsonl               # look at it on screen; Space pau
 | Key | Action |
 |---|---|
 | `↑` `↓` `j` `k` | move |
-| `1` – `9`, `Tab` | switch tab |
+| `1` – `9`, `0`, `Tab` | switch tab (`0` is the tenth, Recording) |
 | `Enter` | details of the selected process |
 | `s` / `r` | next sort column / reverse order (the cursor goes back to the first row) |
 | `/` | filter by command, user, unit or package |
@@ -204,6 +206,11 @@ What you adjust is kept in `~/.local/state/borba-terminal/settings.toml` (`$XDG_
 | `[alerts] temperature_celsius` | CPU temperature, 30 to 120 | 85 |
 | `[alerts] sustain_seconds` | How long a level must hold before the actions fire, 0 to 3600 | 0 |
 | `[alerts] cooldown_seconds` | Shortest pause between two firings of the same alert, 0 to 86400 | 300 |
+| `[recorder] enabled` | Record while the screen is open | `false` |
+| `[recorder] mode` | `rolling` keeps only the window; `permanent` also writes every sample to a file | `rolling` |
+| `[recorder] window_seconds` | How far back the in-memory queue reaches, 30 to 3600 | 180 |
+| `[recorder] max_megabytes` | Cap on the permanent file, 1 to 4096; at the cap recording goes back to rolling | 256 |
+| `[recorder] kept_processes` | Processes kept per sample, by CPU and separately by memory, 5 to 200 | 40 |
 | `[alerts] notify` | Desktop notification (needs `notify-send`) | `false` |
 | `[alerts] on_alert` | Command to run, as a list of words | `[]` |
 

@@ -47,6 +47,11 @@ Os arquivos ficam em `include/borba/<camada>/<nome>.hpp` e `src/<camada>/<nome>.
 - Arquivos principais: `tui/alerts` (`evaluate`, `AlertThresholds`, `AlertSettings`, `AlertField` e a validação de cada valor), `tui/dialog` (`SettingsDialog`, a tela de ajustes), `app/alert_watcher` (conta amostras de duração e pausa, sem relógio), `app/alert_action` (`run_alert_action`: `notify-send` e o comando, sem shell, com limite de 10 s), `app/config` (`[alerts]`, camada `settings.toml`, `save_alert_settings`, `save_alert_field`), `core/command_line` (comando como uma linha com aspas).
 - Contratos de tipo: `AlertSettings` (limites, duração, pausa, notificação, comando), `Firing` (o alerta que disparou), `command::SaveAlertSettings`/`TestAlertAction`. Os limites vêm da tabela `[alerts]` do TOML; o que se ajusta na tela ou por `alerts set` vai para `settings.toml` (estado, `0600`), por cima do `config.toml`, que nunca é reescrito.
 
+### Gravação (máquina do tempo)
+- Responsabilidade: com o gravador ligado, guardar as últimas amostras numa fila FIFO em memória (janela padrão de 3 minutos), navegar por elas, exportá-las em JSON Lines e, no modo permanente, escrever cada amostra num arquivo com teto de tamanho.
+- Arquivos principais: `tui/recorder` (`Recorder`, `RecorderSettings`, `RecorderMode`, `RecordingView`, `reduced_for_recording`), `app/recording` (`export_recording`, formato lido por `replay`), `app/session` (`record_sample`, `write_permanent`, `open_history`/`close_history`, `Replay` com rótulos), `app/config` (`[recorder]`, `save_recorder_settings`), `tui/draw` (aba Recording e cabeçalho `HISTORY`).
+- Contratos de tipo: `command::SetRecorder`/`ExportRecording`/`OpenHistory`/`CloseHistory`. Por amostra só ficam os N processos mais pesados por CPU e por memória, sem linha de comando. As escolhas vão para `settings.toml`; o gravador nasce desligado.
+
 ### Containers e atualização de pacotes
 - Responsabilidade: listar containers (rodando ou parados) de cada runtime instalado e agir sobre eles; descobrir as fontes de atualização (repositórios, cada helper do AUR) e montar o comando de atualização.
 - Arquivos principais: `core/containers` (`ContainerInfo`, `container_id_of_unit`), `sources/containers` (`list_containers`, `control_container`, `container_logs`, nomes validados), `sources/pacman` (`UpgradeSource`, `AurUpgrades` por helper), `sources/updater` (`update_commands`: valida e devolve o comando, não executa), `tui/dialog` (diálogos de atualização, pacotes e container), `app/foreground` (`run_foreground`).
@@ -115,6 +120,8 @@ Convenções que o compilador cobra (`-Werror`): `-Wswitch-enum` (todo `switch` 
 ## Decisões Relevantes
 
 - Ajustar alertas pela tela aplica na hora (a `App` guarda a cópia de trabalho do diálogo em `config.alerts` e a desfaz no Esc); só Enter grava. O arquivo de estado é separado porque reescrever o `config.toml` apagaria os comentários do usuário.
+- A fila de gravação é só da sessão: sai da memória ao fechar. O histórico aberto reusa o `Replay` (pausado, amostra a amostra) e continua gravando em segundo plano sem mexer na tela; alertas não disparam enquanto se navega pelo passado.
+- O arquivo permanente fica ao lado do `settings.toml` (`0600`, nunca sobrescrito). Ao atingir `max_megabytes` ou falhar a escrita, o modo volta a `rolling` e a pessoa é avisada.
 - O comando de alerta roda por `posix_spawnp` com os argumentos já expandidos: nome de processo é dado, nunca código. Marcadores substituídos: `{kind}`, `{value}`, `{threshold}`, `{top}`.
 - Threads e fila própria da `std`, sem runtime async: a leitura de procfs é bloqueante e rápida. Threads de uma tarefa só (relatórios, ações) são desanexadas e entregam por `EventQueue`; a fila fechada recusa envios, e o `main` sai com `std::quick_exit` para não esperar uma leitura lenta (ex.: notícias) nem rodar destrutores estáticos com threads vivas.
 - `systemctl` por processo filho em vez de D-Bus: sem dependência nova, ao custo de um processo por consulta.
