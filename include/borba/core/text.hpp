@@ -151,6 +151,11 @@ struct DecodedChar {
 /// @param code_point the character; values above U+10FFFF are written as U+FFFD
 void append_utf8(std::string& text, char32_t code_point);
 
+/// Copies `bytes`, replacing every byte that is not part of valid UTF-8 with U+FFFD.
+///
+/// @param bytes text of unknown encoding, such as a process name cut by the kernel
+[[nodiscard]] std::string lossy_utf8(std::string_view bytes);
+
 /// Number of characters when `text` is read as UTF-8 (one per code point).
 [[nodiscard]] std::size_t display_width(std::string_view text) noexcept;
 
