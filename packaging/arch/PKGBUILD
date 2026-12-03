@@ -1,10 +1,10 @@
 # Maintainer: André Borba
 pkgname=borba-terminal
-pkgver=4.0.0
+pkgver=4
 pkgrel=1
 pkgdesc='Native Linux terminal toolbox for Arch: processes, services, packages and containers'
 arch=('x86_64' 'aarch64')
-url='https://github.com/AF2B/borbatop'
+url='https://github.com/AF2B/borba-terminal'
 license=('MIT' 'Apache-2.0')
 depends=('gcc-libs' 'glibc')
 makedepends=('cmake' 'ninja' 'gcc' 'ftxui' 'cli11' 'tomlplusplus' 'catch2')
@@ -19,7 +19,7 @@ source=("$pkgname-$pkgver.tar.gz::$url/archive/v$pkgver.tar.gz")
 sha256sums=('SKIP') # replace with the release tarball checksum
 
 build() {
-  cd "borbatop-$pkgver"
+  cd "$pkgname-$pkgver"
   cmake --preset release -DCMAKE_INSTALL_PREFIX=/usr
   cmake --build --preset release
   for shell in bash zsh fish; do
@@ -29,13 +29,13 @@ build() {
 }
 
 check() {
-  cd "borbatop-$pkgver"
+  cd "$pkgname-$pkgver"
   # Only the pure layers: the others read /proc, systemd and pacman of the build host.
   ctest --preset release -R '^(core|tui)\.'
 }
 
 package() {
-  cd "borbatop-$pkgver"
+  cd "$pkgname-$pkgver"
   DESTDIR="$pkgdir" cmake --install build/release
   install -Dm644 borbaterminal.1 "$pkgdir/usr/share/man/man1/borbaterminal.1"
   install -Dm644 borbaterminal.bash "$pkgdir/usr/share/bash-completion/completions/borbaterminal"

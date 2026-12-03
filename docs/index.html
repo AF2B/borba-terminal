@@ -244,7 +244,7 @@ footer i { color: var(--status-ok); font-style: normal; }
       <a href="#arch">Arch</a>
       <a href="#arquitetura">Arquitetura</a>
       <a href="#decisoes">Decisões</a>
-      <a href="https://github.com/AF2B/borbatop" rel="noopener">GitHub</a>
+      <a href="https://github.com/AF2B/borba-terminal" rel="noopener">GitHub</a>
     </nav>
     <div class="status"><i>●</i> v4</div>
   </div>
@@ -409,11 +409,11 @@ $ borbaterminal --no-mouse              <span style="color:var(--grey)"># deixa 
         <p class="sub">PKGBUILD <span class="verified">● ainda não compilado com makepkg desde a v4</span></p>
 <pre class="code"># Maintainer: André Borba
 pkgname=borba-terminal
-pkgver=4.0.0
+pkgver=4
 pkgrel=1
 pkgdesc='Native Linux terminal toolbox for Arch: processes, services, packages and containers'
 arch=('x86_64' 'aarch64')
-url='https://github.com/AF2B/borbatop'
+url='https://github.com/AF2B/borba-terminal'
 license=('MIT' 'Apache-2.0')
 depends=('gcc-libs' 'glibc')
 makedepends=('cmake' 'ninja' 'gcc' 'ftxui' 'cli11' 'tomlplusplus' 'catch2')
@@ -428,7 +428,7 @@ source=("$pkgname-$pkgver.tar.gz::$url/archive/v$pkgver.tar.gz")
 sha256sums=('SKIP') # replace with the release tarball checksum
 
 build() {
-  cd "borbatop-$pkgver"
+  cd "$pkgname-$pkgver"
   cmake --preset release -DCMAKE_INSTALL_PREFIX=/usr
   cmake --build --preset release
   for shell in bash zsh fish; do
@@ -438,13 +438,13 @@ build() {
 }
 
 check() {
-  cd "borbatop-$pkgver"
+  cd "$pkgname-$pkgver"
   # Only the pure layers: the others read /proc, systemd and pacman of the build host.
   ctest --preset release -R '^(core|tui)\.'
 }
 
 package() {
-  cd "borbatop-$pkgver"
+  cd "$pkgname-$pkgver"
   DESTDIR="$pkgdir" cmake --install build/release
   install -Dm644 borbaterminal.1 "$pkgdir/usr/share/man/man1/borbaterminal.1"
   install -Dm644 borbaterminal.bash "$pkgdir/usr/share/bash-completion/completions/borbaterminal"
@@ -462,7 +462,7 @@ $ paru -S borba-terminal-git
 $ yay  -S borba-terminal-git
 
 <span style="color:var(--grey)"># ou, direto do código</span>
-$ git clone https://github.com/AF2B/borbatop.git &amp;&amp; cd borbatop
+$ git clone https://github.com/AF2B/borba-terminal.git &amp;&amp; cd borba-terminal
 $ make install                        <span style="color:var(--grey)"># ~/.local/bin/borbaterminal</span>
 
 <span style="color:var(--grey)"># dependências de runtime</span>
@@ -1091,14 +1091,14 @@ function detailText(proc) {
   const other = own ? 4 + (proc.pid % 5) : 0;
   const lines = [
     `Executable   ${own ? "/usr/bin/" + name : NOT_READABLE}`,
-    `Directory    ${own ? "/home/borba/Documents/borbatop" : NOT_READABLE}`,
+    `Directory    ${own ? "/home/borba/Documents/borba-terminal" : NOT_READABLE}`,
     `Memory       resident ${fmtMem(proc.mem)} · peak ${fmtMem(proc.mem * 1.2)} · swapped 0M`,
     own
       ? `Descriptors  ${files + sockets + pipes + other} open: ${files} files · ${sockets} sockets · ${pipes} pipes · ${other} other`
       : `Descriptors  ${NOT_READABLE}`,
   ];
   if (own) {
-    lines.push("", "Open files", "     0  /dev/null", "     1  /dev/pts/3", "     2  /dev/pts/3", `     3  /home/borba/Documents/borbatop/build/debug/${name}.d`);
+    lines.push("", "Open files", "     0  /dev/null", "     1  /dev/pts/3", "     2  /dev/pts/3", `     3  /home/borba/Documents/borba-terminal/build/debug/${name}.d`);
     if (sockets > 0) lines.push("", "Sockets", "  tcp    ESTAB        192.168.1.8:50000 → 203.0.113.7:443");
   }
   lines.push("", "Limits (soft / hard)", "  Max open files       1024 / 524288 files", "  Max processes        62318 / 62318 processes", "  Max locked memory    8388608 / 8388608 bytes");

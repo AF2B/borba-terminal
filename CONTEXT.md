@@ -134,4 +134,4 @@ Convenções que o compilador cobra (`-Werror`): `-Wswitch-enum` (todo `switch` 
 - Processos com capabilities de arquivo (ex.: `kwin_wayland`) escondem `/proc/[pid]/exe` e ficam com pacote `—`; não foi adotado fallback por `argv[0]` porque o próprio processo controla esse texto.
 - O executável se chama `borbaterminal` (sem hífen) para não colidir com outro programa no `PATH`; o pacote, o projeto e o diretório de configuração usam `borba-terminal`.
 - A filtragem na tela converte maiúsculas só em ASCII (a v3 usava minúsculas Unicode): letras acentuadas diferenciam caixa.
-- `<a confirmar>`: publicação no AUR, a compilação dos PKGBUILDs com `makepkg` depois da migração e o resultado da primeira execução do workflow de CI (repositório: github.com/AF2B/borbatop).
+- `<a confirmar>`: publicação no AUR, a compilação dos PKGBUILDs com `makepkg` depois da migração e o resultado da primeira execução do workflow de CI (repositório: github.com/AF2B/borba-terminal).
