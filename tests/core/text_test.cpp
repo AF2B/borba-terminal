@@ -66,5 +66,27 @@ TEST_CASE("text: lower-casing and replacing") {
     CHECK(replace_all("abc", "", "x") == "abc");
 }
 
+TEST_CASE("text: utf-8 characters are decoded and encoded") {
+    CHECK(decode_utf8("a", 0) == DecodedChar{U'a', 1});
+    CHECK(decode_utf8("\xC3\xA9", 0) == DecodedChar{U'\u00e9', 2});
+    CHECK(decode_utf8("\xE2\x82\xAC", 0) == DecodedChar{U'\u20ac', 3});
+    CHECK(decode_utf8("\xF0\x9F\x98\x80", 0) == DecodedChar{U'\U0001F600', 4});
+    CHECK(decode_utf8("\xC3", 0) == DecodedChar{U'\uFFFD', 1});
+    CHECK(decode_utf8("", 0) == DecodedChar{U'\uFFFD', 1});
+
+    std::string text;
+    append_utf8(text, U'a');
+    append_utf8(text, U'\u00e9');
+    append_utf8(text, U'\u20ac');
+    append_utf8(text, U'\U0001F600');
+    CHECK(text == "a\xC3\xA9\xE2\x82\xAC\xF0\x9F\x98\x80");
+}
+
+TEST_CASE("text: invalid bytes become the replacement character") {
+    CHECK(lossy_utf8("a\xC3") == "a\xEF\xBF\xBD");
+    CHECK(lossy_utf8("ação") == "ação");
+    CHECK(lossy_utf8("").empty());
+}
+
 } // namespace
 } // namespace borba::core

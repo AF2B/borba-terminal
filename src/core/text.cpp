@@ -178,6 +178,22 @@ void append_utf8(std::string& text, char32_t code_point) {
     }
 }
 
+std::string lossy_utf8(std::string_view bytes) {
+    std::string valid;
+    valid.reserve(bytes.size());
+    std::size_t position = 0;
+    while (position < bytes.size()) {
+        const DecodedChar decoded = decode_utf8(bytes, position);
+        if (decoded.code_point == REPLACEMENT && decoded.length == 1) {
+            append_utf8(valid, REPLACEMENT);
+        } else {
+            valid.append(bytes.substr(position, decoded.length));
+        }
+        position += decoded.length;
+    }
+    return valid;
+}
+
 std::size_t display_width(std::string_view text) noexcept {
     return static_cast<std::size_t>(std::ranges::count_if(text, [](char byte) {
         return (static_cast<unsigned char>(byte) & UTF8_CONTINUATION_MASK) != UTF8_CONTINUATION_TAG;

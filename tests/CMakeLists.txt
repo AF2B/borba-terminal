@@ -9,3 +9,4 @@ function(borba_test_suite name library)
 endfunction()
 
 borba_test_suite(core borba_core)
+borba_test_suite(sources borba_sources)
