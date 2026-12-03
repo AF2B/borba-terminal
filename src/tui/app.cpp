@@ -477,7 +477,7 @@ void App::select_position(std::size_t position) {
     }
 }
 
-std::optional<Command> App::handle_recording_char(char32_t character) {
+std::optional<Command> App::handle_recording_char(char32_t character) const {
     RecorderSettings settings = recording.settings;
     switch (character) {
     case U'g':

@@ -697,7 +697,7 @@ std::expected<std::string, ExportError> export_recording(
     }
     for (std::uint32_t attempt = 0; attempt < EXPORT_NAME_ATTEMPTS; ++attempt) {
         const std::string suffix = attempt == 0 ? std::string{} : std::format("-{}", attempt);
-        const std::string path =
+        std::string path =
             std::format("{}/borba-terminal-recording-{}{}.jsonl", directory, stamp, suffix);
         auto file = PrivateFile::create_new(path);
         if (!file.has_value()) {

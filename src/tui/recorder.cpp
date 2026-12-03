@@ -92,7 +92,7 @@ std::chrono::seconds Recorder::span() const noexcept {
 std::size_t Recorder::approximate_bytes() const noexcept {
     std::size_t bytes = 0;
     for (const Recorded& sample : samples_) {
-        bytes += BYTES_PER_SAMPLE + sample.model.processes.size() * BYTES_PER_PROCESS;
+        bytes += BYTES_PER_SAMPLE + (sample.model.processes.size() * BYTES_PER_PROCESS);
     }
     return bytes;
 }
