@@ -22,6 +22,14 @@ namespace borba::sources {
 [[nodiscard]] std::expected<void, IoFailure>
 read_file_into(const std::filesystem::path& path, std::string& buffer, std::size_t limit = 0);
 
+/// Same as `read_file_into`, for a path that is already a string: no `path` object is built.
+///
+/// @param path file to read
+/// @param buffer receives the bytes; its capacity is reused between calls
+/// @param limit stop after this many bytes; zero reads everything
+[[nodiscard]] std::expected<void, IoFailure>
+read_file_at(const std::string& path, std::string& buffer, std::size_t limit = 0);
+
 /// Reads a whole file.
 ///
 /// @param path file to read

@@ -1,6 +1,7 @@
 #include "borba/core/text.hpp"
 
 #include <algorithm>
+#include <cstring>
 
 namespace borba::core {
 
@@ -178,7 +179,40 @@ void append_utf8(std::string& text, char32_t code_point) {
     }
 }
 
+bool is_valid_utf8(std::string_view bytes) noexcept {
+    constexpr std::size_t WORD = sizeof(std::uint64_t);
+    constexpr std::uint64_t HIGH_BITS = 0x8080808080808080ULL;
+    std::size_t position = 0;
+    while (position < bytes.size()) {
+        if (position + WORD <= bytes.size()) {
+            std::uint64_t word = 0;
+            std::memcpy(&word, bytes.substr(position, WORD).data(), WORD);
+            if ((word & HIGH_BITS) == 0) {
+                position += WORD;
+                continue;
+            }
+        }
+        const DecodedChar decoded = decode_utf8(bytes, position);
+        if (decoded.code_point == REPLACEMENT && decoded.length == 1) {
+            return false;
+        }
+        position += decoded.length;
+    }
+    return true;
+}
+
+std::string_view valid_utf8(std::string_view bytes, std::string& scratch) {
+    if (is_valid_utf8(bytes)) {
+        return bytes;
+    }
+    scratch = lossy_utf8(bytes);
+    return scratch;
+}
+
 std::string lossy_utf8(std::string_view bytes) {
+    if (is_valid_utf8(bytes)) {
+        return std::string(bytes);
+    }
     std::string valid;
     valid.reserve(bytes.size());
     std::size_t position = 0;
@@ -212,6 +246,24 @@ std::string pad_right(std::string_view text, std::size_t width) {
     std::string padded(text);
     padded.append(current < width ? width - current : 0, ' ');
     return padded;
+}
+
+namespace {
+
+char lower_ascii(char character) noexcept {
+    return character >= 'A' && character <= 'Z' ? static_cast<char>(character - 'A' + 'a')
+                                                : character;
+}
+
+} // namespace
+
+bool contains_ignoring_ascii_case(std::string_view text, std::string_view lowered_needle) noexcept {
+    return !std::ranges::search(
+                text,
+                lowered_needle,
+                [](char left, char right) { return lower_ascii(left) == right; })
+                .empty() ||
+           lowered_needle.empty();
 }
 
 std::string to_lower_ascii(std::string_view text) {

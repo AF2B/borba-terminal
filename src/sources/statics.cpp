@@ -52,6 +52,15 @@ void StaticsResolver::end_scan() {
     std::erase_if(cache_, [this](const auto& entry) { return entry.second.seen != generation_; });
 }
 
+std::shared_ptr<const ProcessStatics> StaticsResolver::find(const core::ProcessId& id) {
+    const auto cached = cache_.find(id);
+    if (cached == cache_.end()) {
+        return nullptr;
+    }
+    cached->second.seen = generation_;
+    return cached->second.statics;
+}
+
 std::shared_ptr<const ProcessStatics> StaticsResolver::resolve(
     const std::filesystem::path& directory, const core::ProcessSample& sample) {
     if (const auto cached = cache_.find(sample.id()); cached != cache_.end()) {

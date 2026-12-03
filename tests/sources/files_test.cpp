@@ -21,6 +21,22 @@ TEST_CASE("files: a file is read whole, and a missing one says so") {
     CHECK(missing.error().message() == "No such file or directory (os error 2)");
 }
 
+TEST_CASE("files: a file larger than one read chunk comes back whole and in order") {
+    constexpr std::size_t BIG_FILE_BYTES = 70'000;
+    std::string contents;
+    for (std::size_t index = 0; index < BIG_FILE_BYTES; ++index) {
+        contents.push_back(static_cast<char>('a' + index % 26));
+    }
+    const TempTree tree;
+    tree.write("big", contents);
+
+    std::string buffer = "stale";
+    const auto read = read_file_at((tree.root() / "big").string(), buffer);
+
+    REQUIRE(read.has_value());
+    CHECK(buffer == contents);
+}
+
 TEST_CASE("files: the limit stops a read early and the buffer is reused") {
     const TempTree tree;
     tree.write("big", std::string(10'000, 'x'));

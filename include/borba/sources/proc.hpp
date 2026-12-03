@@ -6,7 +6,9 @@
 #include <cstddef>
 #include <filesystem>
 #include <memory>
+#include <optional>
 #include <string>
+#include <unordered_map>
 #include <variant>
 #include <vector>
 
@@ -187,11 +189,52 @@ private:
         std::size_t vanished = 0;
     };
 
+    /// What the last scan read of one process, to skip parsing it again when nothing changed.
+    struct Remembered {
+        std::string raw;            ///< the bytes of its `stat` file
+        core::ProcessSample sample; ///< what they parsed to
+        std::uint64_t seen;         ///< the scan that last saw it
+    };
+
+    /// A process name found in the procfs directory, with its numeric identifier.
+    struct Entry {
+        core::Pid pid;
+        std::string name;
+    };
+
+    /// What reading one process produced.
+    struct Slot {
+        /// How the read ended.
+        enum class Kind : std::uint8_t {
+            Vanished,  ///< the process exited before it could be read
+            Failed,    ///< something else went wrong (`failure`)
+            Fresh,     ///< newly parsed (`sample`, `raw`)
+            Unchanged, ///< same bytes as last time, so `sample` is the remembered one
+        };
+
+        Kind kind = Kind::Vanished;
+        std::optional<core::ProcessSample> sample;
+        std::optional<ProcessFailure> failure;
+        std::string raw;
+    };
+
     [[nodiscard]] Reading<core::CpuSnapshot> read_cpu();
     [[nodiscard]] Reading<Scan> scan_processes();
 
+    /// Scratch space of one reading thread.
+    struct Buffers {
+        std::string path;
+        std::string bytes;
+        std::string scratch;
+    };
+
+    [[nodiscard]] Slot read_one(const Entry& entry, Buffers& buffers) const;
+    void read_entries(const std::vector<Entry>& entries, std::vector<Slot>& slots) const;
+
     std::filesystem::path root_;
     std::string buffer_;
+    std::unordered_map<core::Pid, Remembered> remembered_;
+    std::uint64_t scan_number_ = 0;
     std::size_t process_hint_;
     StaticsResolver statics_;
 };

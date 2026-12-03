@@ -151,6 +151,22 @@ struct DecodedChar {
 /// @param code_point the character; values above U+10FFFF are written as U+FFFD
 void append_utf8(std::string& text, char32_t code_point);
 
+/// Whether every byte of `bytes` belongs to a well-formed UTF-8 character.
+///
+/// ASCII, by far the commonest text in kernel files, is checked eight bytes at a time.
+///
+/// @param bytes text of unknown encoding
+[[nodiscard]] bool is_valid_utf8(std::string_view bytes) noexcept;
+
+/// `bytes` itself when it is valid UTF-8, otherwise a repaired copy kept in `scratch`.
+///
+/// Avoids the copy that `lossy_utf8` makes, for the usual case of text that needs no repair.
+///
+/// @param bytes text of unknown encoding; must outlive the result
+/// @param scratch holds the repaired copy when one is needed; must outlive the result
+/// @return a view of valid UTF-8 text
+[[nodiscard]] std::string_view valid_utf8(std::string_view bytes, std::string& scratch);
+
 /// Copies `bytes`, replacing every byte that is not part of valid UTF-8 with U+FFFD.
 ///
 /// @param bytes text of unknown encoding, such as a process name cut by the kernel
@@ -173,6 +189,13 @@ void append_utf8(std::string& text, char32_t code_point);
 
 /// Lower-cases the ASCII letters of `text`.
 [[nodiscard]] std::string to_lower_ascii(std::string_view text);
+
+/// Whether `text` holds `lowered_needle`, ignoring the case of ASCII letters; allocates nothing.
+///
+/// @param text the text to search
+/// @param lowered_needle what to look for, already in lower case (see `to_lower_ascii`)
+[[nodiscard]] bool
+contains_ignoring_ascii_case(std::string_view text, std::string_view lowered_needle) noexcept;
 
 /// Upper-cases the ASCII letters of `text`.
 [[nodiscard]] std::string to_upper_ascii(std::string_view text);

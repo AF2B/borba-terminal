@@ -1,10 +1,14 @@
 #include "borba/sources/files.hpp"
 
+#include <algorithm>
 #include <array>
 #include <cerrno>
 #include <climits>
+#include <memory>
+#include <span>
 #include <system_error>
 
+#include <dirent.h>
 #include <fcntl.h>
 #include <sys/stat.h>
 #include <sys/statvfs.h>
@@ -19,6 +23,9 @@ namespace {
 
 constexpr std::size_t READ_CHUNK = 16'384;
 constexpr mode_t PRIVATE_FILE_MODE = 0600;
+constexpr std::size_t DIRECTORY_NAME_HINT = 512;
+constexpr std::string_view CURRENT_DIRECTORY = ".";
+constexpr std::string_view PARENT_DIRECTORY = "..";
 
 /// Closes a file descriptor when it goes out of scope.
 class Descriptor {
@@ -46,6 +53,13 @@ private:
     int value_;
 };
 
+/// Closes a directory stream when its owner goes away.
+struct DirectoryCloser {
+    void operator()(DIR* stream) const noexcept {
+        ::closedir(stream);
+    }
+};
+
 std::unexpected<IoFailure> failure_from_errno() {
     return std::unexpected(IoFailure{errno});
 }
@@ -54,6 +68,11 @@ std::unexpected<IoFailure> failure_from_errno() {
 
 std::expected<void, IoFailure>
 read_file_into(const std::filesystem::path& path, std::string& buffer, std::size_t limit) {
+    return read_file_at(path.native(), buffer, limit);
+}
+
+std::expected<void, IoFailure>
+read_file_at(const std::string& path, std::string& buffer, std::size_t limit) {
     buffer.clear();
     const Descriptor file(
         ::open(path.c_str(), O_RDONLY | O_CLOEXEC)); // NOLINT(cppcoreguidelines-pro-type-vararg)
@@ -61,21 +80,28 @@ read_file_into(const std::filesystem::path& path, std::string& buffer, std::size
         return failure_from_errno();
     }
 
-    std::array<char, READ_CHUNK> chunk{};
     while (limit == 0 || buffer.size() < limit) {
         const std::size_t wanted =
-            limit == 0 ? chunk.size() : std::min(chunk.size(), limit - buffer.size());
-        const ssize_t received = ::read(file.get(), chunk.data(), wanted);
-        if (received < 0) {
-            if (errno == EINTR) {
-                continue;
-            }
-            return failure_from_errno();
+            limit == 0 ? READ_CHUNK : std::min(READ_CHUNK, limit - buffer.size());
+        const std::size_t before = buffer.size();
+        ssize_t received = 0;
+        int failed_with = 0;
+        // Read straight into the buffer: no intermediate chunk to zero and copy.
+        buffer.resize_and_overwrite(before + wanted, [&](char* data, std::size_t capacity) {
+            const std::span<char> room(data, capacity);
+            received = ::read(file.get(), room.subspan(before).data(), wanted);
+            failed_with = received < 0 ? errno : 0;
+            return received > 0 ? before + static_cast<std::size_t>(received) : before;
+        });
+        if (failed_with == EINTR) {
+            continue;
+        }
+        if (failed_with != 0) {
+            return std::unexpected(IoFailure{failed_with});
         }
         if (received == 0) {
             break;
         }
-        buffer.append(chunk.data(), static_cast<std::size_t>(received));
     }
     return {};
 }
@@ -105,22 +131,28 @@ std::expected<std::string, IoFailure> read_link(const std::filesystem::path& pat
 
 std::expected<std::vector<std::string>, IoFailure>
 list_directory(const std::filesystem::path& directory) {
-    std::error_code error;
-    std::filesystem::directory_iterator iterator(directory, error);
-    if (error) {
-        return std::unexpected(IoFailure{error.value()});
+    // `readdir` hands out names directly: no per-entry `path` objects to build and take apart.
+    const std::unique_ptr<DIR, DirectoryCloser> handle(::opendir(directory.c_str()));
+    if (handle == nullptr) {
+        return failure_from_errno();
     }
 
     std::vector<std::string> names;
-    for (const std::filesystem::directory_iterator end; iterator != end;
-         iterator.increment(error)) {
-        if (error) {
-            return std::unexpected(IoFailure{error.value()});
+    names.reserve(DIRECTORY_NAME_HINT);
+    while (true) {
+        errno = 0;
+        // NOLINTNEXTLINE(concurrency-mt-unsafe): the stream belongs to this call alone.
+        const dirent* entry = ::readdir(handle.get());
+        if (entry == nullptr) {
+            if (errno != 0) {
+                return failure_from_errno();
+            }
+            break;
         }
-        names.push_back(iterator->path().filename().string());
-    }
-    if (error) {
-        return std::unexpected(IoFailure{error.value()});
+        const std::string_view name(&entry->d_name[0]);
+        if (name != CURRENT_DIRECTORY && name != PARENT_DIRECTORY) {
+            names.emplace_back(name);
+        }
     }
     return names;
 }
