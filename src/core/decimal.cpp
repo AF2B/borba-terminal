@@ -29,7 +29,7 @@ std::optional<Hundredths> parse_hundredths(std::string_view token) noexcept {
     std::uint32_t hundredths = 0;
     for (std::size_t position = 0; position < DECIMAL_DIGITS; ++position) {
         const char digit = position < fraction.size() ? fraction[position] : '0';
-        hundredths = hundredths * DECIMAL_BASE + static_cast<std::uint32_t>(digit - '0');
+        hundredths = (hundredths * DECIMAL_BASE) + static_cast<std::uint32_t>(digit - '0');
     }
 
     const std::optional<std::uint64_t> scaled = checked_mul(*whole, SCALE);

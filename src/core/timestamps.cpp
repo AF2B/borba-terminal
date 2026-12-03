@@ -58,7 +58,7 @@ std::optional<ClockTime> clock_time(std::string_view text) {
         return ClockTime{*hour, *minute, 0};
     }
     // A fourth part (`h:m:s:x`) is not a time.
-    if (minute_and_rest.second.find(':') != std::string_view::npos) {
+    if (minute_and_rest.second.contains(':')) {
         return std::nullopt;
     }
     const auto second = parse_number<std::uint64_t>(minute_and_rest.second);
@@ -86,7 +86,7 @@ std::optional<std::int64_t> offset_seconds(std::string_view text) {
     if (!hours.has_value() || !minutes.has_value() || *minutes > LAST_OFFSET_MINUTE) {
         return std::nullopt;
     }
-    return sign * (*hours * SECONDS_PER_HOUR + *minutes * SECONDS_PER_MINUTE);
+    return sign * ((*hours * SECONDS_PER_HOUR) + (*minutes * SECONDS_PER_MINUTE));
 }
 
 /// Local time minus its offset east of UTC is UTC.
@@ -121,7 +121,8 @@ std::optional<std::uint64_t> parse_rfc822(std::string_view text) noexcept {
     const auto year_token = parts.next();
     const auto time_token = parts.next();
     const auto offset_token = parts.next();
-    if (!offset_token.has_value()) {
+    if (!day_token.has_value() || !month_token.has_value() || !year_token.has_value() ||
+        !time_token.has_value() || !offset_token.has_value()) {
         return std::nullopt;
     }
 
@@ -160,7 +161,7 @@ std::optional<std::uint64_t> parse_log_timestamp(std::string_view text) noexcept
         return std::nullopt;
     }
     const auto month_and_day = split_once(year_and_rest->second, '-');
-    if (!month_and_day.has_value() || month_and_day->second.find('-') != std::string_view::npos) {
+    if (!month_and_day.has_value() || month_and_day->second.contains('-')) {
         return std::nullopt;
     }
 
