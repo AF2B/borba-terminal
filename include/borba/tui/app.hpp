@@ -30,7 +30,7 @@ struct UiConfig {
     bool tree = false;                             ///< start with processes shown as a tree
     bool show_package = true;                      ///< show the owning package column
     std::size_t history_len = DEFAULT_HISTORY_LEN; ///< number of samples kept for sparklines
-    AlertThresholds alerts;                        ///< levels from which a reading raises an alert
+    AlertSettings alerts;                          ///< levels, duration and action of the alerts
 
     [[nodiscard]] bool operator==(const UiConfig&) const noexcept = default;
 };
@@ -282,6 +282,7 @@ private:
     };
 
     void refresh_alerts();
+    void reevaluate_alerts();
     void ensure_selection();
     void ensure_container_selection();
     [[nodiscard]] const ContainerView* selected_container_view() const;
@@ -317,6 +318,7 @@ private:
     [[nodiscard]] std::optional<Command> request_pacnew_diffs();
     [[nodiscard]] std::optional<Command> request_service_restart();
     [[nodiscard]] std::optional<Command> open_update_dialog();
+    [[nodiscard]] std::optional<Command> open_alert_settings_dialog();
     [[nodiscard]] std::optional<Command> open_service_dialog();
     [[nodiscard]] std::optional<Command> handle_dialog_key(Key key);
     void handle_logs_key(Key key);

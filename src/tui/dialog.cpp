@@ -2,7 +2,9 @@
 
 #include <algorithm>
 #include <format>
+#include <string>
 
+#include "borba/core/text.hpp"
 #include "borba/tui/widgets.hpp"
 
 namespace borba::tui {
@@ -21,6 +23,8 @@ constexpr std::size_t UPDATE_LABEL_RESERVED = 2;
 constexpr std::size_t PACKAGE_LABEL_RESERVED = 8;
 constexpr int SIGNED_BYTE_MIN = -128;
 constexpr int SIGNED_BYTE_MAX = 127;
+constexpr unsigned char UTF8_CONTINUATION_MASK = 0xC0;
+constexpr unsigned char UTF8_CONTINUATION_BITS = 0x80;
 
 bool is_char(Key key, char32_t character) noexcept {
     return key.kind == Key::Kind::Char && key.character == character;
@@ -361,6 +365,208 @@ DialogView packages_view(const PackagesDialog& dialog, std::size_t width) {
     return {"AUR PACKAGES", std::move(lines)};
 }
 
+constexpr std::size_t SETTINGS_LABEL_WIDTH = 22;
+constexpr std::size_t SETTINGS_RESERVED = 26; // label, margins and spacing around the value
+constexpr std::size_t FIRST_TEXT_FIELD = 0;
+constexpr std::string_view EDIT_CURSOR = "█";
+
+AlertField selected_field(const SettingsDialog& dialog) noexcept {
+    return ALL_ALERT_FIELDS[std::min(dialog.selected, ALL_ALERT_FIELDS.size() - 1)];
+}
+
+bool is_number_field(AlertField field) noexcept {
+    return alert_field_range(field).has_value();
+}
+
+/// Moves a numeric field by `direction` steps, or flips the switch.
+void adjust_field(SettingsDialog& dialog, int direction) {
+    const AlertField field = selected_field(dialog);
+    dialog.message.clear();
+    if (field == AlertField::Notify) {
+        dialog.working.notify = !dialog.working.notify;
+        return;
+    }
+    const auto range = alert_field_range(field);
+    const auto current = alert_field_number(dialog.working, field);
+    if (!range.has_value() || !current.has_value()) {
+        return;
+    }
+    const std::int64_t offset =
+        static_cast<std::int64_t>(direction) * static_cast<std::int64_t>(range->step);
+    const std::int64_t moved = static_cast<std::int64_t>(*current) + offset;
+    const auto clamped = std::clamp<std::int64_t>(moved, range->min, range->max);
+    // The result is in range by construction, so this cannot be refused.
+    if (const auto set = set_alert_field(dialog.working, field, std::to_string(clamped));
+        !set.has_value()) {
+        dialog.message = set.error();
+    }
+}
+
+DialogOutcome settings_editing_key(SettingsDialog& dialog, Key key) {
+    if (!dialog.editing.has_value()) {
+        return DialogOutcome::open();
+    }
+    std::string& text = *dialog.editing;
+    const AlertField field = selected_field(dialog);
+    switch (key.kind) {
+    case Key::Kind::Enter: {
+        const auto set = set_alert_field(dialog.working, field, text);
+        if (set.has_value()) {
+            dialog.editing.reset();
+            dialog.message.clear();
+        } else {
+            dialog.message = set.error();
+        }
+        break;
+    }
+    case Key::Kind::Escape:
+        dialog.editing.reset();
+        dialog.message.clear();
+        break;
+    case Key::Kind::Backspace:
+        while (!text.empty()) {
+            const bool continuation = (static_cast<unsigned char>(text.back()) &
+                                       UTF8_CONTINUATION_MASK) == UTF8_CONTINUATION_BITS;
+            text.pop_back();
+            if (!continuation) {
+                break;
+            }
+        }
+        break;
+    case Key::Kind::Char: {
+        const bool digit = key.character >= U'0' && key.character <= U'9';
+        if (digit || !is_number_field(field)) {
+            core::append_utf8(text, key.character);
+        }
+        break;
+    }
+    case Key::Kind::Up:
+    case Key::Kind::Down:
+    case Key::Kind::Left:
+    case Key::Kind::Right:
+    case Key::Kind::PageUp:
+    case Key::Kind::PageDown:
+    case Key::Kind::Home:
+    case Key::Kind::End:
+    case Key::Kind::Tab:
+    case Key::Kind::BackTab:
+        break;
+    }
+    return DialogOutcome::open();
+}
+
+DialogOutcome settings_key(SettingsDialog& dialog, Key key) {
+    if (dialog.editing.has_value()) {
+        return settings_editing_key(dialog, key);
+    }
+    const std::size_t last = ALL_ALERT_FIELDS.size() - 1;
+    switch (key.kind) {
+    case Key::Kind::Escape:
+        return DialogOutcome::closed();
+    case Key::Kind::Enter:
+        return DialogOutcome::confirmed(command::SaveAlertSettings{dialog.working});
+    case Key::Kind::Up:
+    case Key::Kind::BackTab:
+        dialog.selected = dialog.selected == 0 ? last : dialog.selected - 1;
+        dialog.message.clear();
+        break;
+    case Key::Kind::Down:
+    case Key::Kind::Tab:
+        dialog.selected = dialog.selected == last ? FIRST_TEXT_FIELD : dialog.selected + 1;
+        dialog.message.clear();
+        break;
+    case Key::Kind::Left:
+        adjust_field(dialog, -1);
+        break;
+    case Key::Kind::Right:
+        adjust_field(dialog, 1);
+        break;
+    case Key::Kind::Home:
+        dialog.selected = FIRST_TEXT_FIELD;
+        break;
+    case Key::Kind::End:
+        dialog.selected = last;
+        break;
+    case Key::Kind::Char: {
+        const AlertField field = selected_field(dialog);
+        if (is_char(key, U'q')) {
+            return DialogOutcome::closed();
+        }
+        if (is_char(key, U'k')) {
+            dialog.selected = dialog.selected == 0 ? last : dialog.selected - 1;
+        } else if (is_char(key, U'j')) {
+            dialog.selected = dialog.selected == last ? FIRST_TEXT_FIELD : dialog.selected + 1;
+        } else if (is_char(key, U'h') || is_char(key, U'-')) {
+            adjust_field(dialog, -1);
+        } else if (is_char(key, U'l') || is_char(key, U'+') || is_char(key, KEY_TOGGLE)) {
+            adjust_field(dialog, 1);
+        } else if (is_char(key, U't')) {
+            return DialogOutcome::act(command::TestAlertAction{dialog.working});
+        } else if (is_char(key, U'e')) {
+            dialog.editing = alert_field_text(dialog.working, field);
+        } else if (key.character >= U'0' && key.character <= U'9' && is_number_field(field)) {
+            dialog.editing = std::string{};
+            core::append_utf8(*dialog.editing, key.character);
+        }
+        break;
+    }
+    case Key::Kind::PageUp:
+    case Key::Kind::PageDown:
+    case Key::Kind::Backspace:
+        break;
+    }
+    return DialogOutcome::open();
+}
+
+std::string settings_value(const SettingsDialog& dialog, AlertField field, bool editing) {
+    if (editing && dialog.editing.has_value()) {
+        return *dialog.editing + std::string(EDIT_CURSOR);
+    }
+    if (field == AlertField::Notify) {
+        return dialog.working.notify ? "[x] on" : "[ ] off";
+    }
+    if (field == AlertField::Action) {
+        const std::string line = alert_field_text(dialog.working, field);
+        return line.empty() ? "(none)" : line;
+    }
+    return alert_field_text(dialog.working, field) + ' ' + std::string(alert_field_unit(field));
+}
+
+DialogView settings_view(const SettingsDialog& dialog, std::size_t width) {
+    std::vector<DialogLine> lines;
+    lines.push_back(DialogLine::plain(" Levels that raise an alert", Tone::Secondary));
+    const std::size_t value_width = width > SETTINGS_RESERVED ? width - SETTINGS_RESERVED : 0;
+    for (std::size_t index = 0; index < ALL_ALERT_FIELDS.size(); ++index) {
+        const AlertField field = ALL_ALERT_FIELDS[index];
+        if (field == AlertField::Sustain) {
+            lines.push_back(DialogLine::blank());
+            lines.push_back(DialogLine::plain(" Then act on it", Tone::Secondary));
+        }
+        const bool chosen = index == dialog.selected;
+        const bool editing = chosen && dialog.editing.has_value();
+        const std::string label = std::string(alert_field_label(field));
+        const std::string value = fit(settings_value(dialog, field, editing), value_width);
+        lines.push_back(
+            DialogLine::plain(
+                std::format(" {} {} ", fit(label, SETTINGS_LABEL_WIDTH), value),
+                chosen ? Tone::Selected : Tone::Plain));
+    }
+    lines.push_back(DialogLine::blank());
+    if (!dialog.message.empty()) {
+        lines.push_back(DialogLine::plain(" " + dialog.message, Tone::Danger));
+    } else {
+        lines.push_back(DialogLine::blank());
+    }
+    if (dialog.editing.has_value()) {
+        lines.push_back(DialogLine::plain(" Enter keep · Esc discard typing", Tone::Secondary));
+    } else {
+        lines.push_back(
+            DialogLine::plain(" ↑↓ move · ←→ adjust · e edit · t test", Tone::Secondary));
+        lines.push_back(DialogLine::plain(" Enter save · Esc cancel", Tone::Secondary));
+    }
+    return {"ALERTS", std::move(lines)};
+}
+
 } // namespace
 
 DialogLine DialogLine::plain(std::string text, Tone tone) {
@@ -397,6 +603,20 @@ Dialog Dialog::affinity(core::ProcessId id, std::string_view command, std::size_
 
 Dialog Dialog::service(std::string_view unit) {
     return Dialog(ServiceDialog{std::string(unit), 0});
+}
+
+Dialog Dialog::alerts(const AlertSettings& current) {
+    return Dialog(SettingsDialog{current, current, 0, std::nullopt, std::string{}});
+}
+
+const AlertSettings* Dialog::alert_working() const noexcept {
+    const auto* settings = std::get_if<SettingsDialog>(&inner_);
+    return settings == nullptr ? nullptr : &settings->working;
+}
+
+const AlertSettings* Dialog::alert_original() const noexcept {
+    const auto* settings = std::get_if<SettingsDialog>(&inner_);
+    return settings == nullptr ? nullptr : &settings->original;
 }
 
 Dialog Dialog::container(std::string_view runtime, std::string_view id, std::string_view name) {
@@ -454,6 +674,10 @@ std::optional<Dialog> Dialog::update(const PacmanView& view) {
 }
 
 DialogOutcome Dialog::handle_key(Key key) {
+    // This dialog has text to type, so `q` and Escape do not always mean "close".
+    if (auto* settings = std::get_if<SettingsDialog>(&inner_)) {
+        return settings_key(*settings, key);
+    }
     if (key.kind == Key::Kind::Escape || is_char(key, U'q')) {
         return DialogOutcome::closed();
     }
@@ -479,6 +703,9 @@ DialogOutcome Dialog::handle_key(Key key) {
         }
         DialogOutcome operator()(PackagesDialog& dialog) const {
             return packages_key(dialog, key);
+        }
+        DialogOutcome operator()(SettingsDialog& dialog) const {
+            return settings_key(dialog, key);
         }
     };
     return std::visit(Apply{key}, inner_);
@@ -507,6 +734,9 @@ DialogView Dialog::view(std::size_t width) const {
         }
         DialogView operator()(const PackagesDialog& dialog) const {
             return packages_view(dialog, width);
+        }
+        DialogView operator()(const SettingsDialog& dialog) const {
+            return settings_view(dialog, width);
         }
     };
     return std::visit(Show{width}, inner_);
