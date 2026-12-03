@@ -67,6 +67,31 @@ TEST_CASE("text: lower-casing and replacing") {
     CHECK(replace_all("abc", "", "x") == "abc");
 }
 
+TEST_CASE("text: valid utf-8 is recognized and repaired text is a copy") {
+    CHECK(is_valid_utf8(""));
+    CHECK(is_valid_utf8("plain ascii that is longer than one eight byte word"));
+    CHECK(is_valid_utf8("açaí ünïcode, mixed with ascii padding to cross a word"));
+    CHECK_FALSE(is_valid_utf8("cut \xC3"));
+    CHECK_FALSE(is_valid_utf8("padding padding padding \xFF tail"));
+
+    std::string scratch;
+    const std::string_view valid = "already fine";
+    CHECK(valid_utf8(valid, scratch).data() == valid.data());
+    const std::string_view repaired = valid_utf8("bad \xFF byte", scratch);
+    CHECK(repaired == "bad \xEF\xBF\xBD byte");
+    CHECK(lossy_utf8("bad \xFF byte") == repaired);
+    CHECK(lossy_utf8("açaí") == "açaí");
+}
+
+TEST_CASE("text: a case-insensitive search needs no copy and matches ascii letters only") {
+    CHECK(contains_ignoring_ascii_case("Manual Intervention", "intervention"));
+    CHECK(contains_ignoring_ascii_case("/usr/bin/FireFox", "firefox"));
+    CHECK(contains_ignoring_ascii_case("anything", ""));
+    CHECK_FALSE(contains_ignoring_ascii_case("short", "longer than the text"));
+    CHECK_FALSE(contains_ignoring_ascii_case("firefox", "chrome"));
+    CHECK_FALSE(contains_ignoring_ascii_case("ÁRVORE", "árvore"));
+}
+
 TEST_CASE("text: utf-8 characters are decoded and encoded") {
     CHECK(decode_utf8("a", 0) == DecodedChar{U'a', 1});
     CHECK(decode_utf8("\xC3\xA9", 0) == DecodedChar{U'\u00e9', 2});

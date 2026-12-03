@@ -137,6 +137,79 @@ TEST_CASE("proc: a malformed cpu stat is a hard error") {
         SourceError{source_error::CpuStat{core::CpuStatError::MissingAggregate}});
 }
 
+constexpr std::uint32_t MANY_PROCESSES = 600;
+constexpr std::uint32_t CHANGED_PID = 7;
+
+std::string stat_of(std::uint32_t pid, std::uint32_t user_ticks) {
+    return std::to_string(pid) + " (task) S 0 1 1 0 -1 4194560 0 0 0 0 " +
+           std::to_string(user_ticks) + " 3 0 0 20 0 2 0 1 100 50 18446744073709551615";
+}
+
+std::vector<std::uint32_t> sorted_pids(const Snapshot& snapshot) {
+    std::vector<std::uint32_t> pids;
+    for (const ProcessRecord& record : snapshot.processes()) {
+        pids.push_back(record.sample().pid().get());
+    }
+    std::ranges::sort(pids);
+    return pids;
+}
+
+TEST_CASE("proc: many processes are read in parallel and none is lost or repeated") {
+    const TempTree tree;
+    tree.write("stat", CPU_FIXTURE);
+    std::vector<std::uint32_t> expected;
+    for (std::uint32_t pid = 1; pid <= MANY_PROCESSES; ++pid) {
+        tree.write(std::to_string(pid) + "/stat", stat_of(pid, pid));
+        expected.push_back(pid);
+    }
+
+    ProcCollector collector(tree.root());
+    const auto first = collector.collect();
+    const auto second = collector.collect();
+
+    REQUIRE(first.has_value());
+    REQUIRE(second.has_value());
+    CHECK(sorted_pids(*first) == expected);
+    CHECK(sorted_pids(*second) == expected);
+    CHECK(first->failures().empty());
+    CHECK(second->vanished() == 0);
+}
+
+TEST_CASE("proc: a process whose stat is unchanged is reused, and a changed one is read again") {
+    const TempTree tree;
+    tree.write("stat", CPU_FIXTURE);
+    for (std::uint32_t pid = 1; pid <= MANY_PROCESSES; ++pid) {
+        tree.write(std::to_string(pid) + "/stat", stat_of(pid, 1));
+    }
+    ProcCollector collector(tree.root());
+    REQUIRE(collector.collect().has_value());
+
+    tree.write(std::to_string(CHANGED_PID) + "/stat", stat_of(CHANGED_PID, 99));
+    const auto next = collector.collect();
+
+    REQUIRE(next.has_value());
+    for (const ProcessRecord& record : next->processes()) {
+        const std::uint64_t expected_ticks =
+            record.sample().pid().get() == CHANGED_PID ? 99 + 3 : 1 + 3;
+        CHECK(record.sample().cpu_ticks().get() == expected_ticks);
+    }
+}
+
+TEST_CASE("proc: a process that exits between scans is forgotten") {
+    const TempTree tree;
+    tree.write("stat", CPU_FIXTURE);
+    tree.write("10/stat", VALID_STAT);
+    tree.write("20/stat", stat_of(20, 1));
+    ProcCollector collector(tree.root());
+    REQUIRE(collector.collect().has_value());
+
+    std::filesystem::remove_all(tree.root() / "20");
+    const auto next = collector.collect();
+
+    REQUIRE(next.has_value());
+    CHECK(sorted_pids(*next) == std::vector<std::uint32_t>{10});
+}
+
 TEST_CASE("proc: the real /proc contains this process") {
     auto collector = ProcCollector::system();
     REQUIRE(collector.has_value());

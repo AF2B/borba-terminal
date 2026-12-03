@@ -89,6 +89,12 @@ public:
     /// Drops cached facts of processes that were not seen in this scan.
     void end_scan();
 
+    /// The cached facts of a process, without reading anything; marks it as seen in this scan.
+    ///
+    /// @param id the process incarnation to look up
+    /// @return the facts, or null when this incarnation was never resolved
+    [[nodiscard]] std::shared_ptr<const ProcessStatics> find(const core::ProcessId& id);
+
     /// Facts of `sample`, reading procfs only on the first sight of this incarnation.
     ///
     /// @param directory the process's `/proc/[pid]` directory
