@@ -2,7 +2,7 @@
 /// Recording samples to a file and loading them back for replay.
 ///
 /// A recording is JSON Lines: one snapshot (see `snapshot.hpp`) per line. It is meant to be read
-/// by people (`jq`) as well as by `terminal replay`.
+/// by people (`jq`) as well as by `borbaterminal replay`.
 ///
 /// A recording lists every process and user on the machine, and command lines when asked for, so
 /// the file is created readable by its owner only and an existing file is never overwritten.

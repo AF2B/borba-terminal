@@ -18,7 +18,7 @@
 namespace borba::app {
 
 /// Name of the executable, as installed.
-inline constexpr std::string_view BINARY_NAME = "terminal";
+inline constexpr std::string_view BINARY_NAME = "borbaterminal";
 
 /// Samples `record` takes when `--samples` is not given.
 inline constexpr std::uint32_t DEFAULT_RECORDED_SAMPLES = 60;

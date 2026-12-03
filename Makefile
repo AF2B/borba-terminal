@@ -21,7 +21,7 @@ build: configure ## Build everything with PRESET
 
 .PHONY: run
 run: build ## Open the terminal toolbox (the `top` screen)
-	./build/$(PRESET)/src/app/terminal
+	./build/$(PRESET)/src/app/borbaterminal
 
 .PHONY: test
 test: build ## Run the unit tests with PRESET
@@ -43,7 +43,7 @@ check: configure ## Formatting, static analysis and the full test run
 	ctest --preset $(PRESET)
 
 .PHONY: install
-install: build ## Install the `terminal` executable under PREFIX (default ~/.local)
+install: build ## Install the `borbaterminal` executable under PREFIX (default ~/.local)
 	cmake --install build/$(PRESET) --prefix $(PREFIX)
 
 .PHONY: clean

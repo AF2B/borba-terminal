@@ -60,11 +60,11 @@ TEST_CASE("commands: completions and the manual page need nothing else") {
     Calls calls;
     const Result completions = run(cli_for(subcommand::Completions{Shell::Bash}), calls);
     CHECK(completions.code == 0);
-    CHECK(completions.out.contains("complete -F _terminal terminal"));
+    CHECK(completions.out.contains("complete -F _borbaterminal borbaterminal"));
 
     const Result man = run(cli_for(subcommand::Man{}), calls);
     CHECK(man.code == 0);
-    CHECK(man.out.contains(".TH terminal 1"));
+    CHECK(man.out.contains(".TH borbaterminal 1"));
     CHECK(man.out.contains(version()));
     CHECK(calls.live == 0);
 }
@@ -90,7 +90,7 @@ TEST_CASE("commands: a bad configuration file stops everything with its message"
         run(cli_for(subcommand::Top{}, (tree.root() / "bad.toml").string()), calls);
 
     CHECK(result.code == 1);
-    CHECK(result.err.starts_with("terminal: invalid"));
+    CHECK(result.err.starts_with("borbaterminal: invalid"));
     CHECK(result.err.contains("colour"));
     CHECK(calls.live == 0);
 }
@@ -133,7 +133,7 @@ TEST_CASE("commands: record then replay hands the samples to the screen") {
 
     const Result missing = run(cli_for(subcommand::Replay{"/nonexistent/rec.jsonl"}), calls);
     CHECK(missing.code == 1);
-    CHECK(missing.err.starts_with("terminal: "));
+    CHECK(missing.err.starts_with("borbaterminal: "));
 }
 
 } // namespace

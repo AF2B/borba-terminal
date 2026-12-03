@@ -1,6 +1,6 @@
 # borba-terminal
 
-A native Linux terminal toolbox, made for Arch and Arch-based distributions: processes, services, packages and containers on one screen. The executable is `terminal`.
+A native Linux terminal toolbox, made for Arch and Arch-based distributions: processes, services, packages and containers on one screen. The executable is `borbaterminal`.
 
 Website: <https://af2b.github.io/borbatop/>
 
@@ -46,18 +46,18 @@ The top of the screen always shows per-core CPU, memory, swap, pressure stall (P
 | Alerts | Header lists readings over their threshold on any tab | `[alerts]` in `config.toml` |
 | Mouse | Click tabs, column titles and rows; wheel moves the selection | on by default, `--no-mouse` |
 | Export | Save the tab being shown as JSON | `e` |
-| Snapshot | One sample as JSON on standard output | `terminal snapshot` |
-| Record and replay | Save samples to a file and play them back, paused or stepped | `terminal record`, `terminal replay` |
+| Snapshot | One sample as JSON on standard output | `borbaterminal snapshot` |
+| Record and replay | Save samples to a file and play them back, paused or stepped | `borbaterminal record`, `borbaterminal replay` |
 | Pause | Freeze the screen | `Space` |
 | Themes | Borba truecolor palette or the terminal's 16 colors | `--theme`, `theme` in `config.toml` |
-| Completions and manual | Shell completions and a man page | `terminal completions`, `terminal man` |
+| Completions and manual | Shell completions and a man page | `borbaterminal completions`, `borbaterminal man` |
 
 ## Install
 
 From source (GCC 16 or newer, CMake 3.28 or newer, Ninja):
 
 ```bash
-make install            # builds the release preset and installs `terminal` under ~/.local/bin
+make install            # builds the release preset and installs `borbaterminal` under ~/.local/bin
 make install PREFIX=/usr/local
 ```
 
@@ -68,35 +68,35 @@ Arch packaging drafts live in `packaging/arch` (release) and `packaging/arch/bor
 ## Use
 
 ```bash
-terminal                      # open the screen (same as `terminal top`)
-terminal --tree               # start with processes as a tree
-terminal --interval-ms 500    # sample twice per second
-terminal --theme ansi         # use the terminal's own 16 colors
-terminal --no-mouse           # leave the mouse to the terminal
-terminal completions zsh      # print a completion script (bash, zsh, fish)
-terminal man > terminal.1     # print the manual page
+borbaterminal                      # open the screen (same as `borbaterminal top`)
+borbaterminal --tree               # start with processes as a tree
+borbaterminal --interval-ms 500    # sample twice per second
+borbaterminal --theme ansi         # use the terminal's own 16 colors
+borbaterminal --no-mouse           # leave the mouse to the terminal
+borbaterminal completions zsh      # print a completion script (bash, zsh, fish)
+borbaborbaterminal man > borbaterminal.1     # print the manual page
 ```
 
 For scripts and later analysis:
 
 ```bash
-terminal snapshot                         # one sample as JSON on standard output
-terminal snapshot --with-commands         # ... including full command lines
-terminal record trace.jsonl -n 120        # 120 samples to a new file (JSON Lines)
-terminal replay trace.jsonl               # look at it on screen; Space pauses, ←/→ step
+borbaterminal snapshot                         # one sample as JSON on standard output
+borbaterminal snapshot --with-commands         # ... including full command lines
+borbaterminal record trace.jsonl -n 120        # 120 samples to a new file (JSON Lines)
+borbaterminal replay trace.jsonl               # look at it on screen; Space pauses, ←/→ step
 ```
 
 ### Commands
 
 | Command | What it does |
 |---|---|
-| `terminal [top]` | Open the screen on the live machine |
-| `terminal snapshot [--with-commands]` | Take one sample, print it as JSON and exit |
-| `terminal record <FILE> [-n <SAMPLES>] [--with-commands]` | Record samples (default 60, one per interval) to a new JSON Lines file |
-| `terminal replay <FILE>` | Open the screen over a recording |
-| `terminal completions <SHELL>` | Print a completion script (`bash`, `zsh`, `fish`) |
-| `terminal man` | Print the manual page |
-| `terminal --help`, `terminal <COMMAND> --help` | Show help |
+| `borbaterminal [top]` | Open the screen on the live machine |
+| `borbaterminal snapshot [--with-commands]` | Take one sample, print it as JSON and exit |
+| `borbaterminal record <FILE> [-n <SAMPLES>] [--with-commands]` | Record samples (default 60, one per interval) to a new JSON Lines file |
+| `borbaterminal replay <FILE>` | Open the screen over a recording |
+| `borbaterminal completions <SHELL>` | Print a completion script (`bash`, `zsh`, `fish`) |
+| `borbaterminal man` | Print the manual page |
+| `borbaterminal --help`, `borbaterminal <COMMAND> --help` | Show help |
 
 ### Options
 
@@ -145,11 +145,11 @@ Typical use: give a heavy job (a build, a backup) `nice 10` or more so the rest 
 
 ### Exporting
 
-`e` writes the tab you are looking at to `borba-terminal-<tab>-<YYYYMMDD-HHMMSS>.json` (UTC) in the directory where `terminal` was started, keeping the filter and order you see. Command lines are never written. The file is readable by its owner only, and an existing file is never overwritten. For scripts, `terminal snapshot` prints a whole sample instead.
+`e` writes the tab you are looking at to `borba-terminal-<tab>-<YYYYMMDD-HHMMSS>.json` (UTC) in the directory where `borbaterminal` was started, keeping the filter and order you see. Command lines are never written. The file is readable by its owner only, and an existing file is never overwritten. For scripts, `borbaterminal snapshot` prints a whole sample instead.
 
 ### Updating packages
 
-`u` on the Pacman tab lists what can be updated: the official repositories as **one** full upgrade (`sudo pacman -Syu`, never one package at a time, because a single-package upgrade leaves Arch half-upgraded), and for each installed AUR helper (`yay`, `paru`) either everything or a package choice. The command then runs on your real terminal, so `sudo` asks for the password there and `terminal` never sees it; when it ends, press Enter to come back and the report refreshes.
+`u` on the Pacman tab lists what can be updated: the official repositories as **one** full upgrade (`sudo pacman -Syu`, never one package at a time, because a single-package upgrade leaves Arch half-upgraded), and for each installed AUR helper (`yay`, `paru`) either everything or a package choice. The command then runs on your real terminal, so `sudo` asks for the password there and `borbaterminal` never sees it; when it ends, press Enter to come back and the report refreshes.
 
 ### Update Doctor
 

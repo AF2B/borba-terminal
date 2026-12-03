@@ -99,7 +99,7 @@ TEST_CASE("cli: help and version exit successfully with their text on standard o
     const auto version = parse({"--version"});
     REQUIRE_FALSE(version.has_value());
     CHECK(version.error().code == 0);
-    CHECK(version.error().output.contains("terminal 4.0.0"));
+    CHECK(version.error().output.contains("borbaterminal 4.0.0"));
 }
 
 TEST_CASE("cli: every documented option is accepted by the parser") {
@@ -115,18 +115,18 @@ TEST_CASE("cli: every documented option is accepted by the parser") {
 TEST_CASE("cli: completion scripts name the program and its options") {
     for (const Shell shell : {Shell::Bash, Shell::Zsh, Shell::Fish}) {
         const std::string script = completion_script(shell);
-        CHECK(script.contains("terminal"));
+        CHECK(script.contains("borbaterminal"));
         CHECK(script.contains("interval-ms"));
         CHECK(script.contains("completions"));
         CHECK(script.contains("snapshot"));
     }
-    CHECK(completion_script(Shell::Bash).contains("complete -F _terminal terminal"));
-    CHECK(completion_script(Shell::Zsh).starts_with("#compdef terminal"));
+    CHECK(completion_script(Shell::Bash).contains("complete -F _borbaterminal borbaterminal"));
+    CHECK(completion_script(Shell::Zsh).starts_with("#compdef borbaterminal"));
 }
 
 TEST_CASE("cli: the manual page is roff with the options and commands") {
     const std::string page = man_page("4.0.0");
-    CHECK(page.contains(".TH terminal 1"));
+    CHECK(page.contains(".TH borbaterminal 1"));
     CHECK(page.contains("interval"));
     CHECK(page.contains("completions"));
     CHECK(page.contains("4.0.0"));

@@ -2,7 +2,7 @@
 
 ## Visão geral do domínio
 
-`borba-terminal` (executável `terminal`) é uma caixa de ferramentas nativa para Linux, em modo texto (TUI), escrita em C++23 e pensada para Arch e derivadas. O "domínio" é o próprio sistema operacional: processos, CPU, memória, pressão de recursos (PSI), rede, disco, serviços systemd, containers e o estado do gerenciador de pacotes (pacman). Tudo é lido direto do kernel (`/proc`, `/sys`, cgroup v2) e de poucos comandos do sistema, sem daemon.
+`borba-terminal` (executável `borbaterminal`) é uma caixa de ferramentas nativa para Linux, em modo texto (TUI), escrita em C++23 e pensada para Arch e derivadas. O "domínio" é o próprio sistema operacional: processos, CPU, memória, pressão de recursos (PSI), rede, disco, serviços systemd, containers e o estado do gerenciador de pacotes (pacman). Tudo é lido direto do kernel (`/proc`, `/sys`, cgroup v2) e de poucos comandos do sistema, sem daemon.
 
 A regra de ouro é "núcleo puro, efeitos nas bordas": tudo que interpreta texto ou calcula números vive numa biblioteca sem I/O e sem relógio; tudo que toca o sistema vive em outra; a tela só recebe dados prontos e desenha numa grade de células em memória.
 
@@ -84,7 +84,7 @@ Os arquivos ficam em `include/borba/<camada>/<nome>.hpp` e `src/<camada>/<nome>.
 - `borba_core` (puro): tipos de domínio, parsers de texto, matemática de deltas, ordenação em árvore, histórico limitado. Sem dependências; sem I/O; sem relógio.
 - `borba_sources` (efeitos): leitura de `/proc`, `/sys`, `/etc/passwd`, banco local do pacman; execução de `systemctl`, `journalctl`, `pacman` por `posix_spawnp`; `statvfs`, `pidfd` (`syscall`) e tamanho de página direto da libc. Converte tudo em tipos do `core`.
 - `borba_tui` (apresentação): recebe um `Model` imutável e devolve `Command`s; desenha num `Canvas`. Só `terminal.cpp` conhece o FTXUI. Não conhece `sources`.
-- `borba_app` (borda): threads, fila de eventos, sessão, CLI (CLI11), arquivo TOML (toml++), completions e man page. O executável `terminal` é `src/app/main.cpp`.
+- `borba_app` (borda): threads, fila de eventos, sessão, CLI (CLI11), arquivo TOML (toml++), completions e man page. O executável `borbaterminal` é `src/app/main.cpp`.
 
 Regra de dependência: `app → {sources, tui} → core`, nunca o inverso; `sources` e `tui` não dependem um do outro.
 
@@ -132,6 +132,6 @@ Convenções que o compilador cobra (`-Werror`): `-Wswitch-enum` (todo `switch` 
 - Sem biblioteca de JSON: `core/json` escreve e lê só o que o programa produz (inteiros, decimais com até duas casas, strings, arrays, objetos), com limite de profundidade 32. O que não for isso é recusado, não arredondado.
 - Renice e afinidade valem por thread no Linux: as funções percorrem `/proc/[pid]/task`. Não existe forma com pidfd; a hora de início é conferida logo antes (risco residual de milissegundos, com efeito só em prioridade ou máscara).
 - Processos com capabilities de arquivo (ex.: `kwin_wayland`) escondem `/proc/[pid]/exe` e ficam com pacote `—`; não foi adotado fallback por `argv[0]` porque o próprio processo controla esse texto.
-- O nome do executável (`terminal`) é genérico e pode colidir com outro programa no `PATH`; o pacote e o diretório de configuração usam `borba-terminal`.
+- O executável se chama `borbaterminal` (sem hífen) para não colidir com outro programa no `PATH`; o pacote, o projeto e o diretório de configuração usam `borba-terminal`.
 - A filtragem na tela converte maiúsculas só em ASCII (a v3 usava minúsculas Unicode): letras acentuadas diferenciam caixa.
 - `<a confirmar>`: publicação no AUR, a compilação dos PKGBUILDs com `makepkg` depois da migração e o resultado da primeira execução do workflow de CI (repositório: github.com/AF2B/borbatop).

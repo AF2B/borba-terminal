@@ -8,5 +8,5 @@ target_link_libraries(borba_app
     PRIVATE borba_warnings tomlplusplus::tomlplusplus CLI11::CLI11
     PUBLIC borba_core borba_sources borba_tui)
 
-add_executable(terminal main.cpp)
-target_link_libraries(terminal PRIVATE borba_app borba_warnings)
+add_executable(borbaterminal main.cpp)
+target_link_libraries(borbaterminal PRIVATE borba_app borba_warnings)

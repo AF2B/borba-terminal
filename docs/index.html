@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Borba Terminal — Caixa de ferramentas para terminal</title>
-<meta name="description" content="Borba Terminal (terminal): caixa de ferramentas TUI nativa para Linux, feita para Arch. Processos, serviços systemd, pacman, sockets, boot, logs, GPU e containers numa tela só.">
+<meta name="description" content="Borba Terminal (borbaterminal): caixa de ferramentas TUI nativa para Linux, feita para Arch. Processos, serviços systemd, pacman, sockets, boot, logs, GPU e containers numa tela só.">
 <meta name="color-scheme" content="dark">
 <style>
 /* Fonts embedded from ~/Documents/borba-design-system/fonts (offline, no CDN). */
@@ -271,7 +271,7 @@ footer i { color: var(--status-ok); font-style: normal; }
     <p class="lede">Clique no terminal e use o teclado. Dados sintéticos, atualizados a cada segundo. Nada aqui toca no seu sistema.</p>
 
     <div class="tui-frame">
-      <div class="tui-chrome"><span>kitty — terminal</span><span>120×34</span></div>
+      <div class="tui-chrome"><span>kitty — borbaterminal</span><span>120×34</span></div>
       <div class="tui-scroll">
         <div class="tui" id="tui" tabindex="0" role="application" aria-label="Preview do Borba Terminal. Use o teclado: setas, 1 a 9, Enter, s, r, barra, K, n, c, a, p, espaço.">
           <div class="hint" id="tui-hint">▶ clique para focar · use o teclado</div>
@@ -318,11 +318,11 @@ footer i { color: var(--status-ok); font-style: normal; }
     <div class="split" style="margin-top:40px">
       <div>
         <p class="sub">Para scripts e análise <span class="verified">● testado nesta máquina</span></p>
-<pre class="code">$ terminal snapshot                      <span style="color:var(--grey)"># uma amostra em JSON</span>
-$ terminal snapshot --with-commands      <span style="color:var(--grey)"># inclui linhas de comando</span>
-$ terminal record trace.jsonl -n 120     <span style="color:var(--grey)"># 120 amostras, 1 por intervalo</span>
-$ terminal replay trace.jsonl            <span style="color:var(--grey)"># a mesma tela, sobre a gravação</span>
-$ terminal --no-mouse                    <span style="color:var(--grey)"># deixa o mouse para o terminal</span>
+<pre class="code">$ borbaterminal snapshot                <span style="color:var(--grey)"># uma amostra em JSON</span>
+$ borbaterminal snapshot --with-commands <span style="color:var(--grey)"># inclui linhas de comando</span>
+$ borbaterminal record trace.jsonl -n 120 <span style="color:var(--grey)"># 120 amostras, 1 por intervalo</span>
+$ borbaterminal replay trace.jsonl      <span style="color:var(--grey)"># a mesma tela, sobre a gravação</span>
+$ borbaterminal --no-mouse              <span style="color:var(--grey)"># deixa o mouse para o terminal</span>
 <span style="color:var(--grey)"># dentro da tela: e salva a aba como borba-terminal-&lt;aba&gt;-&lt;data&gt;.json</span></pre>
       </div>
       <div>
@@ -333,7 +333,7 @@ $ terminal --no-mouse                    <span style="color:var(--grey)"># deixa
           <li>Texto vindo de outros processos, do journal e do disco é limpo de caracteres de controle antes de aparecer.</li>
           <li>No replay, ações que mudam a máquina são recusadas.</li>
           <li>O arquivo exportado (<code>e</code>) também nasce 0600, sem linhas de comando e sem sobrescrever outro.</li>
-          <li>Atualizações rodam no terminal de verdade: a senha do <code>sudo</code> nunca passa pelo terminal.</li>
+          <li>Atualizações rodam no terminal de verdade: a senha do <code>sudo</code> nunca passa pelo borbaterminal.</li>
         </ul>
       </div>
     </div>
@@ -432,9 +432,9 @@ build() {
   cmake --preset release -DCMAKE_INSTALL_PREFIX=/usr
   cmake --build --preset release
   for shell in bash zsh fish; do
-    build/release/src/app/terminal completions "$shell" &gt; "terminal.$shell"
+    build/release/src/app/borbaterminal completions "$shell" &gt; "borbaterminal.$shell"
   done
-  build/release/src/app/terminal man &gt; terminal.1
+  build/release/src/app/borbaterminal man &gt; borbaterminal.1
 }
 
 check() {
@@ -446,10 +446,10 @@ check() {
 package() {
   cd "borbatop-$pkgver"
   DESTDIR="$pkgdir" cmake --install build/release
-  install -Dm644 terminal.1 "$pkgdir/usr/share/man/man1/terminal.1"
-  install -Dm644 terminal.bash "$pkgdir/usr/share/bash-completion/completions/terminal"
-  install -Dm644 terminal.zsh "$pkgdir/usr/share/zsh/site-functions/_terminal"
-  install -Dm644 terminal.fish "$pkgdir/usr/share/fish/vendor_completions.d/terminal.fish"
+  install -Dm644 borbaterminal.1 "$pkgdir/usr/share/man/man1/borbaterminal.1"
+  install -Dm644 borbaterminal.bash "$pkgdir/usr/share/bash-completion/completions/borbaterminal"
+  install -Dm644 borbaterminal.zsh "$pkgdir/usr/share/zsh/site-functions/_borbaterminal"
+  install -Dm644 borbaterminal.fish "$pkgdir/usr/share/fish/vendor_completions.d/borbaterminal.fish"
   install -Dm644 packaging/config.example.toml "$pkgdir/usr/share/doc/$pkgname/config.example.toml"
   install -Dm644 LICENSE-MIT "$pkgdir/usr/share/licenses/$pkgname/LICENSE-MIT"
   install -Dm644 LICENSE-APACHE "$pkgdir/usr/share/licenses/$pkgname/LICENSE-APACHE"
@@ -463,7 +463,7 @@ $ yay  -S borba-terminal-git
 
 <span style="color:var(--grey)"># ou, direto do código</span>
 $ git clone https://github.com/AF2B/borbatop.git &amp;&amp; cd borbatop
-$ make install                        <span style="color:var(--grey)"># ~/.local/bin/terminal</span>
+$ make install                        <span style="color:var(--grey)"># ~/.local/bin/borbaterminal</span>
 
 <span style="color:var(--grey)"># dependências de runtime</span>
 $ pacman -Qi borba-terminal-git | grep Depends
@@ -488,7 +488,7 @@ Depends On : gcc-libs</pre>
           <tr><td>borba_core</td><td>Tipos de domínio (<code>ProcessState</code>, <code>Permille</code>, <code>SocketState</code>), parsers de <code>/proc</code> e de comandos, delta de amostras, árvore, JSON próprio. <code>enum class</code> fechados, tipos fortes, sem <code>std::string</code> solta.</td><td><strong>pura</strong>, sem I/O</td></tr>
           <tr><td>borba_sources</td><td>Leitura de <code>/proc</code>, <code>/sys</code>, cgroup, <code>systemctl</code>, <code>systemd-analyze</code>, banco local do pacman; <code>pidfd</code>, <code>statvfs</code>, <code>setpriority</code> e <code>sched_setaffinity</code> direto da libc, sem exceção para falha esperada. Buffers reaproveitados entre ciclos.</td><td>efeitos</td></tr>
           <tr><td>borba_tui</td><td>Renderização numa grade de células (<code>Canvas</code>), teclado, mouse, diálogos, alertas. Recebe um <code>Model</code> imutável e devolve <code>Command</code>s; só <code>terminal.cpp</code> conhece o FTXUI.</td><td>efeitos</td></tr>
-          <tr><td>borba_app</td><td>Executável <code>terminal</code>: threads, fila de eventos, configuração TOML, CLI (<code>top</code>, <code>snapshot</code>, <code>record</code>, <code>replay</code>), relatórios das abas.</td><td>borda</td></tr>
+          <tr><td>borba_app</td><td>Executável <code>borbaterminal</code>: threads, fila de eventos, configuração TOML, CLI (<code>top</code>, <code>snapshot</code>, <code>record</code>, <code>replay</code>), relatórios das abas.</td><td>borda</td></tr>
         </tbody>
       </table>
     </div>
@@ -564,7 +564,7 @@ cpu_permille(SamplePair&lt;CpuTicks&gt; window, ElapsedTicks elapsed) noexcept {
           <tr><td>Concorrência</td><td>threads + fila da <code>std</code> · runtime async</td><td><strong>Decidido: threads + fila.</strong> Leitura de <code>/proc</code> é bloqueante e rápida.</td></tr>
           <tr><td>systemd</td><td><code>zbus</code> (D-Bus) · chamar <code>systemctl</code></td><td><strong>Decidido: <code>systemctl</code>.</strong> Sem dependência nova; custo: um processo filho por consulta e parsing de texto.</td></tr>
           <tr><td>pacman</td><td><code>libalpm</code> · ler <code>/var/lib/pacman/local</code> à mão</td><td><strong>Decidido: leitura à mão.</strong> Sem linkar <code>libalpm</code>; índice de pacotes carrega em cerca de 22 ms.</td></tr>
-          <tr><td>Nome do projeto e do binário</td><td><code>borba-terminal</code> · outros</td><td><strong>Decidido: projeto <code>borba-terminal</code>, executável <code>terminal</code> com subcomandos.</strong> O nome do executável é genérico e pode colidir com outro programa no <code>PATH</code>.</td></tr>
+          <tr><td>Nome do projeto e do binário</td><td><code>borba-terminal</code> · outros</td><td><strong>Decidido: projeto <code>borba-terminal</code>, executável <code>borbaterminal</code> com subcomandos.</strong> Sem hífen e sem o nome genérico <code>terminal</code>, para não colidir com outro programa no <code>PATH</code>.</td></tr>
           <tr><td>Escopo da v1</td><td>Processos · + serviços · + pacman</td><td><strong>Decidido: processos + serviços.</strong> Pacman, rede e disco entraram junto; depois vieram conexões, boot, logs, GPU, containers, ações e replay.</td></tr>
           <tr><td>JSON</td><td>biblioteca de JSON · escritor e leitor próprios</td><td><strong>Decidido: próprios, no núcleo.</strong> Só inteiros, decimais de até duas casas, texto, listas e objetos; o resto é recusado, não arredondado.</td></tr>
           <tr><td>Renice e afinidade</td><td>por processo · por thread</td><td><strong>Decidido: por thread.</strong> No Linux a prioridade é da thread; a hora de início é conferida logo antes (não existe forma com <code>pidfd</code>).</td></tr>
@@ -677,7 +677,7 @@ function spark(values, maxValue = 100) {
   const target = document.getElementById("hero-typed");
   const lines = [
     "$ paru -S borba-terminal-git        # proposto: o pacote ainda não existe",
-    "$ terminal",
+    "$ borbaterminal",
     "BORBA. borba-terminal 4.0.0 · cpu 41% · mem 12.1/32.0 GiB · 2 units failed",
   ];
   if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
