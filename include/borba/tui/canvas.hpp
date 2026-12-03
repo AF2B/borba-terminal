@@ -114,18 +114,23 @@ public:
         return copy;
     }
 
+    /// The foreground color, if this style sets one.
     [[nodiscard]] constexpr const std::optional<Color>& fg() const noexcept {
         return fg_;
     }
+    /// The background color, if this style sets one.
     [[nodiscard]] constexpr const std::optional<Color>& bg() const noexcept {
         return bg_;
     }
+    /// Whether the text is bold.
     [[nodiscard]] constexpr bool is_bold() const noexcept {
         return bold_;
     }
+    /// Whether the text is underlined.
     [[nodiscard]] constexpr bool is_underlined() const noexcept {
         return underlined_;
     }
+    /// Whether foreground and background are swapped.
     [[nodiscard]] constexpr bool is_reversed() const noexcept {
         return reversed_;
     }
@@ -219,12 +224,21 @@ struct Constraint {
     Kind kind;
     std::uint16_t value;
 
+    /// A part of exactly `cells` cells.
+    ///
+    /// @param cells size of the part
     [[nodiscard]] static constexpr Constraint length(std::uint16_t cells) noexcept {
         return {Kind::Length, cells};
     }
+    /// A flexible part that gets at least `cells` cells and shares what is left.
+    ///
+    /// @param cells smallest size of the part
     [[nodiscard]] static constexpr Constraint min(std::uint16_t cells) noexcept {
         return {Kind::Min, cells};
     }
+    /// A part that takes `percent` of the space being split.
+    ///
+    /// @param percent share of the space, 0 to 100
     [[nodiscard]] static constexpr Constraint percentage(std::uint16_t percent) noexcept {
         return {Kind::Percentage, percent};
     }
