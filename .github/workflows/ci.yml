@@ -20,7 +20,10 @@ jobs:
   sanitizers:
     name: ${{ matrix.preset }} sanitizer on Arch Linux
     runs-on: ubuntu-latest
-    container: archlinux:latest
+    container:
+      image: archlinux:latest
+      # ThreadSanitizer must turn ASLR off for itself; Docker's default seccomp profile forbids it.
+      options: --security-opt seccomp=unconfined
     strategy:
       fail-fast: false
       matrix:
