@@ -64,6 +64,20 @@ struct Replay {
     [[nodiscard]] bool operator==(const Replay&) const noexcept = default;
 };
 
+/// Print the alert settings in force.
+struct AlertsShow {
+    [[nodiscard]] bool operator==(const AlertsShow&) const noexcept = default;
+};
+
+/// Change one alert setting and keep it for the next run.
+struct AlertsSet {
+    std::string key;   ///< `cpu`, `memory`, `swap`, `pressure`, `temperature`, `sustain`,
+                       ///< `cooldown`, `notify` or `command`
+    std::string value; ///< the new value, as text
+
+    [[nodiscard]] bool operator==(const AlertsSet&) const noexcept = default;
+};
+
 /// Print a shell completion script.
 struct Completions {
     Shell shell; ///< shell to generate the script for
@@ -84,6 +98,8 @@ using Subcommand = std::variant<
     subcommand::Snapshot,
     subcommand::Record,
     subcommand::Replay,
+    subcommand::AlertsShow,
+    subcommand::AlertsSet,
     subcommand::Completions,
     subcommand::Man>;
 

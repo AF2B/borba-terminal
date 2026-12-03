@@ -51,7 +51,9 @@ constexpr std::array<OptionSpec, 2> RECORD_OPTIONS = {{
 
 constexpr std::array<OptionSpec, 0> NO_OPTIONS = {};
 
-constexpr std::array<SubcommandSpec, 6> SUBCOMMANDS = {{
+constexpr std::array<std::string_view, 2> ALERTS_CHOICES = {"show", "set"};
+
+constexpr std::array<SubcommandSpec, 7> SUBCOMMANDS = {{
     {"top", "Open the live screen (the default)", NO_OPTIONS, "", NO_CHOICES, false},
     {"snapshot",
      "Take one sample, print it as JSON and exit",
@@ -71,6 +73,7 @@ constexpr std::array<SubcommandSpec, 6> SUBCOMMANDS = {{
      FILE_VALUE,
      NO_CHOICES,
      true},
+    {"alerts", "Show or change the alert settings", NO_OPTIONS, "ACTION", ALERTS_CHOICES, false},
     {"completions", "Print a shell completion script", NO_OPTIONS, "SHELL", SHELL_CHOICES, false},
     {"man", "Print the manual page (roff)", NO_OPTIONS, "", NO_CHOICES, false},
 }};

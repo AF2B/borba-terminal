@@ -19,6 +19,7 @@
 #include <variant>
 #include <vector>
 
+#include "borba/app/alert_watcher.hpp"
 #include "borba/app/config.hpp"
 #include "borba/app/reports.hpp"
 #include "borba/core/process.hpp"
@@ -241,6 +242,18 @@ spawn_containers(Events events, std::vector<ProcessUsage> usage);
 /// @param name container name, for the overlay title
 [[nodiscard]] std::expected<void, SpawnError>
 spawn_container_logs(Events events, std::string runtime, std::string container, std::string name);
+
+/// Carries out what an alert asks for (notification, command) on its own thread.
+///
+/// Only a failure is reported, unless `announce` is set, which also reports success.
+///
+/// @param events where the outcome is sent
+/// @param settings what to do
+/// @param firing the alert that fired
+/// @param top the heaviest processes, already worded
+/// @param announce whether to say so when everything worked
+[[nodiscard]] std::expected<void, SpawnError> spawn_alert_action(
+    Events events, tui::AlertSettings settings, Firing firing, std::string top, bool announce);
 
 /// Runs a start, stop or restart on its own thread: `systemctl` can take seconds.
 ///

@@ -1,3 +1,4 @@
+#include <filesystem>
 #include <sstream>
 
 #include <catch2/catch_test_macros.hpp>
@@ -107,6 +108,78 @@ TEST_CASE("commands: the configuration file is read from the default place") {
 
     REQUIRE(settings.has_value());
     CHECK(settings->interval == std::chrono::milliseconds(2'500));
+}
+
+Environment state_in(const TempTree& tree) {
+    Environment environment;
+    environment.xdg_state_home = tree.root().string();
+    return environment;
+}
+
+Result run_with(const Cli& cli, const Environment& environment) {
+    Calls calls;
+    std::ostringstream out;
+    std::ostringstream err;
+    const int code = run_command(cli, environment, out, err, runner(calls, true));
+    return {code, out.str(), err.str()};
+}
+
+TEST_CASE("commands: alerts show lists every setting by its command-line name") {
+    const TempTree tree;
+    const Result shown = run_with(cli_for(subcommand::AlertsShow{}), state_in(tree));
+    CHECK(shown.code == 0);
+    CHECK(shown.out.contains("cpu          90 %"));
+    CHECK(shown.out.contains("temperature  85 °C"));
+    CHECK(shown.out.contains("cooldown     300 s"));
+    CHECK(shown.out.contains("notify       off"));
+    CHECK(shown.out.contains("command      (none)"));
+}
+
+TEST_CASE("commands: alerts set keeps one value in the state file and shows it afterwards") {
+    const TempTree tree;
+    const Environment environment = state_in(tree);
+
+    const Result changed = run_with(cli_for(subcommand::AlertsSet{"cpu", "85"}), environment);
+    CHECK(changed.code == 0);
+    CHECK(changed.out.contains("cpu set to 85"));
+
+    const std::filesystem::path file = tree.root() / "borba-terminal" / "settings.toml";
+    REQUIRE(std::filesystem::exists(file));
+    const auto stored = load_config(file.string());
+    REQUIRE(stored.has_value());
+    REQUIRE(stored->alerts.has_value());
+    CHECK(stored->alerts->cpu_percent == 85);
+    CHECK_FALSE(stored->alerts->memory_percent.has_value()); // only the changed value is written
+
+    CHECK(
+        run_with(cli_for(subcommand::AlertsShow{}), environment).out.contains("cpu          85 %"));
+
+    (void)run_with(cli_for(subcommand::AlertsSet{"notify", "on"}), environment);
+    const Result both = run_with(cli_for(subcommand::AlertsShow{}), environment);
+    CHECK(both.out.contains("cpu          85 %"));
+    CHECK(both.out.contains("notify       on"));
+}
+
+TEST_CASE("commands: alerts set refuses a bad key or value and writes nothing") {
+    const TempTree tree;
+    const Environment environment = state_in(tree);
+
+    const Result unknown = run_with(cli_for(subcommand::AlertsSet{"colour", "red"}), environment);
+    CHECK(unknown.code == 1);
+    CHECK(unknown.err.contains("unknown setting `colour`"));
+    CHECK(unknown.err.contains("cpu, memory"));
+
+    const Result bad = run_with(cli_for(subcommand::AlertsSet{"cpu", "500"}), environment);
+    CHECK(bad.code == 1);
+    CHECK(bad.err.contains("from 1 to 100"));
+
+    CHECK_FALSE(std::filesystem::exists(tree.root() / "borba-terminal"));
+}
+
+TEST_CASE("commands: alerts set needs somewhere to keep the value") {
+    const Result result = run_with(cli_for(subcommand::AlertsSet{"cpu", "85"}), Environment{});
+    CHECK(result.code == 1);
+    CHECK(result.err.contains("HOME is not set"));
 }
 
 TEST_CASE("commands: snapshot prints one JSON document") {

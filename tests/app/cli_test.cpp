@@ -71,6 +71,19 @@ TEST_CASE("cli: replay, completions and man") {
     CHECK(parsed({"top"}).command == Subcommand{subcommand::Top{}});
 }
 
+TEST_CASE("cli: alerts can be shown and one setting changed") {
+    CHECK(parsed({"alerts", "show"}).command == Subcommand{subcommand::AlertsShow{}});
+    CHECK(
+        parsed({"alerts", "set", "cpu", "85"}).command ==
+        Subcommand{subcommand::AlertsSet{"cpu", "85"}});
+    CHECK(
+        parsed({"alerts", "set", "command", "logger -t x"}).command ==
+        Subcommand{subcommand::AlertsSet{"command", "logger -t x"}});
+    CHECK_FALSE(parse({"alerts"}).has_value());
+    CHECK_FALSE(parse({"alerts", "set", "cpu"}).has_value());
+    CHECK_FALSE(parse({"alerts", "nope"}).has_value());
+}
+
 TEST_CASE("cli: bad input is rejected with a message and a failing exit code") {
     for (const std::vector<std::string_view>& arguments :
          std::vector<std::vector<std::string_view>>{

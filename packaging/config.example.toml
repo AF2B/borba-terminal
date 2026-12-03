@@ -32,3 +32,13 @@ swap_percent = 90
 pressure_percent = 20
 # CPU temperature, in degrees Celsius (30 to 120).
 temperature_celsius = 85
+# How long a level must hold before it fires the actions below, in seconds (0 to 3600).
+sustain_seconds = 0
+# Shortest pause between two firings of the same alert, in seconds (0 to 86400).
+cooldown_seconds = 300
+# Send a desktop notification (needs `notify-send`) when an alert fires.
+notify = false
+# A command to run when an alert fires: program and arguments, no shell. In an argument,
+# {kind}, {value}, {threshold} and {top} (the heaviest processes) are replaced.
+# Example: on_alert = ["logger", "-t", "borba-terminal", "{kind} {value} (limit {threshold}): {top}"]
+on_alert = []

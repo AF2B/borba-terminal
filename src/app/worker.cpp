@@ -4,6 +4,7 @@
 #include <system_error>
 #include <utility>
 
+#include "borba/app/alert_action.hpp"
 #include "borba/app/convert.hpp"
 #include "borba/app/snapshot.hpp"
 #include "borba/sources/detail.hpp"
@@ -277,6 +278,24 @@ spawn_container_logs(Events events, std::string runtime, std::string container, 
                          name = std::move(name)] {
         auto result = shown_of(sources::container_logs(runtime, container, CONTAINER_LOG_LINES));
         events->send(event::Overlay{std::format("CONTAINER LOGS · {}", name), std::move(result)});
+    });
+}
+
+std::expected<void, SpawnError> spawn_alert_action(
+    Events events, tui::AlertSettings settings, Firing firing, std::string top, bool announce) {
+    return run_detached([events = std::move(events),
+                         settings = std::move(settings),
+                         firing = std::move(firing),
+                         top = std::move(top),
+                         announce] {
+        const auto done = run_alert_action(settings, firing, top);
+        if (!done.has_value()) {
+            events->send(event::Outcome{std::unexpected("alert action failed: " + done.error())});
+        } else if (announce) {
+            events->send(
+                event::Outcome{
+                    std::string("alert action ran: ") + firing.label + ' ' + firing.detail});
+        }
     });
 }
 

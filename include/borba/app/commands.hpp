@@ -19,6 +19,7 @@ namespace borba::app {
 /// The parts of the process environment the program reads.
 struct Environment {
     std::optional<std::string> xdg_config_home; ///< value of `XDG_CONFIG_HOME`
+    std::optional<std::string> xdg_state_home;  ///< value of `XDG_STATE_HOME`
     std::optional<std::string> home;            ///< value of `HOME`
 };
 

@@ -1,5 +1,6 @@
 #include "borba/app/commands.hpp"
 
+#include <format>
 #include <ostream>
 #include <utility>
 
@@ -26,6 +27,53 @@ int fail(std::ostream& err, std::string_view message) {
     return EXIT_FAILED;
 }
 
+/// One line per alert setting: its name on the command line, then its value.
+std::string alert_settings_text(const tui::AlertSettings& alerts) {
+    std::string text;
+    for (const tui::AlertField field : tui::ALL_ALERT_FIELDS) {
+        std::string value = tui::alert_field_text(alerts, field);
+        if (value.empty()) {
+            value = "(none)";
+        } else if (!tui::alert_field_unit(field).empty()) {
+            value += ' ';
+            value += tui::alert_field_unit(field);
+        }
+        text += std::format("{:<12} {}\n", tui::alert_field_key(field), value);
+    }
+    return text;
+}
+
+/// Changes one alert setting, checks it like the screen does, and keeps it for the next run.
+int change_alert(
+    const Settings& settings,
+    const subcommand::AlertsSet& request,
+    std::ostream& out,
+    std::ostream& err) {
+    const std::optional<tui::AlertField> field = tui::alert_field_from_key(request.key);
+    if (!field.has_value()) {
+        std::string keys;
+        for (const tui::AlertField known : tui::ALL_ALERT_FIELDS) {
+            keys += keys.empty() ? "" : ", ";
+            keys += tui::alert_field_key(known);
+        }
+        return fail(err, "unknown setting `" + request.key + "`; use one of: " + keys);
+    }
+    tui::AlertSettings changed = settings.alerts;
+    if (const auto set = tui::set_alert_field(changed, *field, request.value); !set.has_value()) {
+        return fail(err, set.error());
+    }
+    if (!settings.state_file.has_value()) {
+        return fail(err, "nowhere to keep the setting: HOME is not set");
+    }
+    if (const auto saved = save_alert_field(*settings.state_file, *field, changed);
+        !saved.has_value()) {
+        return fail(err, describe(saved.error()));
+    }
+    out << tui::alert_field_key(*field) << " set to " << tui::alert_field_text(changed, *field)
+        << " (kept in " << *settings.state_file << ")\n";
+    return EXIT_OK;
+}
+
 int finish(std::ostream& err, const std::expected<void, RunError>& result) {
     return result.has_value() ? EXIT_OK : fail(err, result.error().message);
 }
@@ -49,7 +97,22 @@ std::expected<Settings, ConfigError> load_settings(const Cli& cli, const Environ
         }
         file = *loaded;
     }
-    return resolve_settings(file, cli.overrides);
+
+    // What was adjusted on screen lies over the hand-written file, key by key.
+    const std::optional<std::string> state_path =
+        default_state_path(view_of(environment.xdg_state_home), view_of(environment.home));
+    if (state_path.has_value()) {
+        auto adjusted = load_config(*state_path);
+        if (!adjusted.has_value()) {
+            return std::unexpected(adjusted.error());
+        }
+        file = merge_config(file, *adjusted);
+    }
+    auto settings = resolve_settings(file, cli.overrides);
+    if (settings.has_value()) {
+        settings->state_file = state_path;
+    }
+    return settings;
 }
 
 int run_command(
@@ -108,6 +171,16 @@ int run_command(
                     return fail(err, NEEDS_TERMINAL);
                 }
                 return finish(err, interactive.live(*settings));
+            },
+            [&](const subcommand::AlertsShow& /*show*/) {
+                out << alert_settings_text(settings->alerts);
+                if (settings->state_file.has_value()) {
+                    out << "\nadjustments are kept in " << *settings->state_file << '\n';
+                }
+                return EXIT_OK;
+            },
+            [&](const subcommand::AlertsSet& set) {
+                return change_alert(*settings, set, out, err);
             },
             // Printed above, before the settings were read.
             [](const subcommand::Completions& /*completions*/) { return EXIT_OK; },
