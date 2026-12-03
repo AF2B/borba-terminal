@@ -14,6 +14,7 @@
 #include "borba/core/process.hpp"
 #include "borba/tui/alerts.hpp"
 #include "borba/tui/model.hpp"
+#include "borba/tui/recorder.hpp"
 
 namespace borba::tui {
 
@@ -68,10 +69,11 @@ enum class Tab : std::uint8_t {
     Logs,        ///< warnings and errors of the system journal
     Gpu,         ///< graphics cards
     Containers,  ///< containers and the processes in them
+    Recording,   ///< the recorder and the way back in time
 };
 
 /// Every tab, in display order.
-inline constexpr std::array<Tab, 9> ALL_TABS = {
+inline constexpr std::array<Tab, 10> ALL_TABS = {
     Tab::Processes,
     Tab::Services,
     Tab::Pacman,
@@ -81,6 +83,7 @@ inline constexpr std::array<Tab, 9> ALL_TABS = {
     Tab::Logs,
     Tab::Gpu,
     Tab::Containers,
+    Tab::Recording,
 };
 
 /// Name shown in the tab bar.
@@ -459,6 +462,28 @@ struct TestAlertAction {
     [[nodiscard]] bool operator==(const TestAlertAction&) const noexcept = default;
 };
 
+/// Use these recorder settings from now on and remember them for the next run.
+struct SetRecorder {
+    RecorderSettings settings;
+
+    [[nodiscard]] bool operator==(const SetRecorder&) const noexcept = default;
+};
+
+/// Save what the recorder holds to a JSON Lines file in the current directory.
+struct ExportRecording {
+    [[nodiscard]] bool operator==(const ExportRecording&) const noexcept = default;
+};
+
+/// Show the recorded samples, starting from the newest.
+struct OpenHistory {
+    [[nodiscard]] bool operator==(const OpenHistory&) const noexcept = default;
+};
+
+/// Go back to the live machine.
+struct CloseHistory {
+    [[nodiscard]] bool operator==(const CloseHistory&) const noexcept = default;
+};
+
 /// Rebuild the Pacman report.
 struct RefreshPacman {
     [[nodiscard]] bool operator==(const RefreshPacman&) const noexcept = default;
@@ -493,6 +518,10 @@ using Command = std::variant<
     command::RefreshPacman,
     command::LoadLogs,
     command::SaveAlertSettings,
-    command::TestAlertAction>;
+    command::TestAlertAction,
+    command::SetRecorder,
+    command::ExportRecording,
+    command::OpenHistory,
+    command::CloseHistory>;
 
 } // namespace borba::tui

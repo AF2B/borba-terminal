@@ -14,6 +14,7 @@
 #include "borba/sources/error.hpp"
 #include "borba/tui/alerts.hpp"
 #include "borba/tui/app.hpp"
+#include "borba/tui/recorder.hpp"
 #include "borba/tui/theme.hpp"
 
 namespace borba::app {
@@ -39,6 +40,17 @@ struct AlertsFile {
     [[nodiscard]] bool operator==(const AlertsFile&) const noexcept = default;
 };
 
+/// The `[recorder]` table of the configuration file; every key is optional.
+struct RecorderFile {
+    std::optional<bool> enabled;
+    std::optional<tui::RecorderMode> mode;
+    std::optional<std::uint64_t> window_seconds;
+    std::optional<std::uint64_t> max_megabytes;
+    std::optional<std::uint64_t> top_processes;
+
+    [[nodiscard]] bool operator==(const RecorderFile&) const noexcept = default;
+};
+
 /// Contents of the configuration file; every key is optional and unknown keys are rejected.
 struct FileConfig {
     std::optional<std::uint64_t> interval_ms;
@@ -48,6 +60,7 @@ struct FileConfig {
     std::optional<bool> mouse;
     std::optional<std::uint64_t> history;
     std::optional<AlertsFile> alerts;
+    std::optional<RecorderFile> recorder;
 
     [[nodiscard]] bool operator==(const FileConfig&) const noexcept = default;
 };
@@ -72,6 +85,7 @@ struct Settings {
     bool mouse;                            ///< capture the mouse (clicks and wheel)
     std::size_t history_len;               ///< samples kept for sparklines
     tui::AlertSettings alerts;             ///< levels, duration and action of the alerts
+    tui::RecorderSettings recorder;        ///< the recorder
     std::optional<std::string> state_file; ///< where adjustments made on screen are saved
 
     /// The part of the settings the screen needs.
@@ -161,6 +175,16 @@ parse_config(std::string_view text, std::string_view path);
 /// @return nothing on success, or `Read` carrying the failed system call
 [[nodiscard]] std::expected<void, ConfigError>
 save_alert_settings(const std::string& path, const tui::AlertSettings& settings);
+
+/// Keeps the recorder settings in the file where on-screen adjustments are kept, leaving the
+/// alert settings in it as they were.
+///
+/// @param path the settings file; it need not exist yet
+/// @param settings what to keep
+/// @return nothing on success, `Parse` when the existing file is not valid, or `Read` for a
+///         failed system call
+[[nodiscard]] std::expected<void, ConfigError>
+save_recorder_settings(const std::string& path, const tui::RecorderSettings& settings);
 
 /// Copies one value of `settings` into the keys of a file, replacing what the file had for it.
 ///

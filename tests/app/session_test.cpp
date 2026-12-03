@@ -1,6 +1,8 @@
+#include <algorithm>
 #include <chrono>
 #include <filesystem>
 #include <fstream>
+#include <iterator>
 #include <thread>
 
 #include <catch2/catch_test_macros.hpp>
@@ -323,6 +325,176 @@ TEST_CASE("session: usage and pacman inputs are taken from the shown processes")
     REQUIRE(names.size() == 1);
     CHECK(names[0].comm == "tool");
     CHECK(names[0].pid.get() == TEST_PID);
+}
+
+/// Moves the process into a directory for the test and back afterwards.
+class WorkingDirectory {
+public:
+    explicit WorkingDirectory(const std::filesystem::path& directory)
+        : previous_(std::filesystem::current_path()) {
+        std::filesystem::current_path(directory);
+    }
+    WorkingDirectory(const WorkingDirectory&) = delete;
+    WorkingDirectory& operator=(const WorkingDirectory&) = delete;
+    ~WorkingDirectory() {
+        std::error_code ignored;
+        std::filesystem::current_path(previous_, ignored);
+    }
+
+private:
+    std::filesystem::path previous_;
+};
+
+tui::RecorderSettings recorder_on(tui::RecorderMode mode = tui::RecorderMode::Rolling) {
+    tui::RecorderSettings recorder;
+    recorder.enabled = true;
+    recorder.mode = mode;
+    return recorder;
+}
+
+void feed(Session& session, const Events& events, std::string_view release) {
+    tui::Model model = tui::Model::empty(4);
+    model.kernel_release = std::string(release);
+    REQUIRE(events->send(event::Model{std::move(model)}));
+    session.idle();
+}
+
+std::size_t lines_in(const std::filesystem::path& path) {
+    std::ifstream file(path);
+    return static_cast<std::size_t>(
+        std::count(std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>(), '\n'));
+}
+
+TEST_CASE("session: nothing is recorded until the recorder is turned on") {
+    const Events events = std::make_shared<EventQueue>();
+    Session session(settings(), events, std::nullopt, direct_gate());
+
+    feed(session, events, "one");
+    CHECK(session.app().recording.samples == 0);
+
+    (void)session.run(cmd::SetRecorder{recorder_on()});
+    feed(session, events, "two");
+    feed(session, events, "three");
+    CHECK(session.app().recording.samples == 2);
+    CHECK(session.app().recording.settings.enabled);
+}
+
+TEST_CASE("session: recorder choices are kept in the state file and leave config.toml alone") {
+    const sources::testing::TempTree tree;
+    Settings configured = settings();
+    configured.state_file = (tree.root() / "state" / "settings.toml").string();
+    Session session(configured, std::make_shared<EventQueue>(), std::nullopt, direct_gate());
+    tui::RecorderSettings chosen = recorder_on();
+    chosen.window_seconds = 90;
+
+    (void)session.run(cmd::SetRecorder{chosen});
+
+    const auto reloaded = load_config(*configured.state_file);
+    REQUIRE(reloaded.has_value());
+    CHECK(resolve_settings(*reloaded, Overrides{})->recorder == chosen);
+}
+
+TEST_CASE("session: the history can be browsed while samples keep arriving, then closed") {
+    const Events events = std::make_shared<EventQueue>();
+    Session session(settings(), events, std::nullopt, direct_gate());
+    (void)session.run(cmd::SetRecorder{recorder_on()});
+    feed(session, events, "first");
+    feed(session, events, "second");
+
+    (void)session.run(cmd::OpenHistory{});
+    CHECK(session.app().model.kernel_release == "second");
+    CHECK(session.app().history_label.has_value());
+    CHECK(session.app().is_paused());
+
+    feed(session, events, "third");
+    CHECK(session.app().model.kernel_release == "second");
+    CHECK(session.app().recording.samples == 3);
+
+    (void)session.press(tui::Key::named(tui::Key::Kind::Left));
+    CHECK(session.app().model.kernel_release == "first");
+
+    (void)session.run(cmd::CloseHistory{});
+    CHECK_FALSE(session.app().history_label.has_value());
+    CHECK_FALSE(session.app().is_paused());
+    feed(session, events, "fourth");
+    CHECK(session.app().model.kernel_release == "fourth");
+}
+
+TEST_CASE("session: opening the history with nothing recorded says so") {
+    Session session = live();
+
+    (void)session.run(cmd::OpenHistory{});
+
+    CHECK(message_of(session).starts_with("nothing has been recorded yet"));
+    CHECK_FALSE(session.app().history_label.has_value());
+}
+
+TEST_CASE("session: an export writes one line per held sample to the current directory") {
+    const sources::testing::TempTree tree;
+    const WorkingDirectory here(tree.root());
+    const Events events = std::make_shared<EventQueue>();
+    Session session(settings(), events, std::nullopt, direct_gate());
+    (void)session.run(cmd::SetRecorder{recorder_on()});
+    feed(session, events, "first");
+    feed(session, events, "second");
+
+    (void)session.run(cmd::ExportRecording{});
+
+    REQUIRE(session.app().recording.last_export.has_value());
+    CHECK(message_of(session).starts_with("recording exported to"));
+    CHECK(lines_in(*session.app().recording.last_export) == 2);
+}
+
+TEST_CASE("session: exporting with nothing recorded is an error") {
+    const sources::testing::TempTree tree;
+    const WorkingDirectory here(tree.root());
+    Session session = live();
+
+    (void)session.run(cmd::ExportRecording{});
+
+    CHECK(message_of(session).contains("nothing has been recorded yet"));
+    CHECK(session.app().message->kind == tui::MessageKind::Error);
+}
+
+TEST_CASE("session: permanent mode writes every sample to a private file next to the state file") {
+    const sources::testing::TempTree tree;
+    Settings configured = settings();
+    configured.state_file = (tree.root() / "state" / "settings.toml").string();
+    const Events events = std::make_shared<EventQueue>();
+    Session session(configured, events, std::nullopt, direct_gate());
+    (void)session.run(cmd::SetRecorder{recorder_on(tui::RecorderMode::Permanent)});
+
+    feed(session, events, "first");
+    feed(session, events, "second");
+
+    REQUIRE(session.app().recording.file.has_value());
+    CHECK(lines_in(*session.app().recording.file) == 2);
+    CHECK(session.app().recording.file_bytes > 0);
+}
+
+TEST_CASE("session: permanent mode without a state directory falls back to rolling") {
+    Settings configured = settings();
+    configured.state_file = std::nullopt;
+    const Events events = std::make_shared<EventQueue>();
+    Session session(configured, events, std::nullopt, direct_gate());
+    (void)session.run(cmd::SetRecorder{recorder_on(tui::RecorderMode::Permanent)});
+
+    feed(session, events, "first");
+
+    CHECK(session.app().recording.settings.mode == tui::RecorderMode::Rolling);
+    CHECK(session.app().recording.samples == 1);
+    CHECK(session.app().message->kind == tui::MessageKind::Error);
+}
+
+TEST_CASE("session: a replayed recording is never recorded again") {
+    Settings configured = settings();
+    configured.recorder.enabled = true;
+    const Events events = std::make_shared<EventQueue>();
+    Session session(configured, events, Replay(recorded(RECORDED_SAMPLES), 1h), direct_gate());
+
+    feed(session, events, "late");
+
+    CHECK(session.app().recording.samples == 0);
 }
 
 } // namespace

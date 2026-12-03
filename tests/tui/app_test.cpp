@@ -803,15 +803,15 @@ TEST_CASE("app: opening the pacman tab requests the report once") {
 TEST_CASE("app: tab keys cycle and digits jump") {
     App app = app_with({});
     (void)app.handle_key(key(Key::Kind::BackTab));
-    CHECK(app.current_tab() == Tab::Containers);
+    CHECK(app.current_tab() == Tab::Recording);
     (void)app.handle_key(key(Key::Kind::Tab));
     CHECK(app.current_tab() == Tab::Processes);
     (void)app.handle_key(key(U'2'));
     CHECK(app.current_tab() == Tab::Services);
     (void)app.handle_key(key(U'9'));
     CHECK(app.current_tab() == Tab::Containers);
-    (void)app.handle_key(key(U'0'));
-    CHECK(app.current_tab() == Tab::Containers); // there is no tab 0
+    (void)app.handle_key(key(U'0')); // the tenth tab
+    CHECK(app.current_tab() == Tab::Recording);
 }
 
 TEST_CASE("app: services list failed units first and offer logs") {
@@ -899,6 +899,66 @@ TEST_CASE("app: the wheel moves the selection and scrolls the journal") {
     CHECK(app.logs->scroll == 3);
     CHECK(app.selected_pid == core::Pid(7)); // the journal took the wheel
     CHECK_FALSE(app.handle_mouse(mouse_action::Click{0, 0}).has_value()); // overlays swallow clicks
+}
+
+TEST_CASE("app: the Recording tab turns the recorder on and off and moves its window") {
+    App app = app_with({});
+    (void)app.handle_key(key(U'0'));
+    REQUIRE(app.current_tab() == Tab::Recording);
+
+    const Reply toggled = app.handle_key(key(U'g'));
+    REQUIRE(toggled.has_value());
+    const auto* turned_on = std::get_if<command::SetRecorder>(&*toggled);
+    REQUIRE(turned_on != nullptr);
+    CHECK(turned_on->settings.enabled);
+
+    const Reply mode = app.handle_key(key(U'm'));
+    REQUIRE(mode.has_value());
+    CHECK(std::get<command::SetRecorder>(*mode).settings.mode == RecorderMode::Permanent);
+
+    const Reply longer = app.handle_key(key(U'+'));
+    REQUIRE(longer.has_value());
+    CHECK(
+        std::get<command::SetRecorder>(*longer).settings.window_seconds ==
+        DEFAULT_WINDOW_SECONDS + WINDOW_STEP_SECONDS);
+}
+
+TEST_CASE("app: the window stays between its shortest and its longest") {
+    App app = app_with({});
+    (void)app.handle_key(key(U'0'));
+    app.recording.settings.window_seconds = MIN_WINDOW_SECONDS;
+    const Reply shorter = app.handle_key(key(U'-'));
+    REQUIRE(shorter.has_value());
+    CHECK(std::get<command::SetRecorder>(*shorter).settings.window_seconds == MIN_WINDOW_SECONDS);
+
+    app.recording.settings.window_seconds = MAX_WINDOW_SECONDS;
+    const Reply longer = app.handle_key(key(U'+'));
+    REQUIRE(longer.has_value());
+    CHECK(std::get<command::SetRecorder>(*longer).settings.window_seconds == MAX_WINDOW_SECONDS);
+}
+
+TEST_CASE("app: e exports, Enter opens the history and Escape closes it") {
+    App app = app_with({});
+    (void)app.handle_key(key(U'0'));
+
+    const Reply exported = app.handle_key(key(U'e'));
+    REQUIRE(exported.has_value());
+    CHECK(std::holds_alternative<command::ExportRecording>(*exported));
+
+    const Reply opened = app.handle_key(key(Key::Kind::Enter));
+    REQUIRE(opened.has_value());
+    CHECK(std::holds_alternative<command::OpenHistory>(*opened));
+
+    app.history_label = "14:32:10 (-12 s)";
+    const Reply closed = app.handle_key(key(Key::Kind::Escape));
+    REQUIRE(closed.has_value());
+    CHECK(std::holds_alternative<command::CloseHistory>(*closed));
+}
+
+TEST_CASE("app: the recorder keys do nothing on other tabs") {
+    App app = app_with({});
+    CHECK_FALSE(app.handle_key(key(U'm')).has_value());
+    CHECK_FALSE(app.handle_key(key(U'+')).has_value());
 }
 
 } // namespace

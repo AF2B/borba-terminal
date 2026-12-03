@@ -1,5 +1,9 @@
 #include "borba/app/session.hpp"
 
+#include <algorithm>
+#include <array>
+#include <cstdint>
+#include <ctime>
 #include <filesystem>
 #include <format>
 #include <functional>
@@ -12,7 +16,9 @@
 #include "borba/app/export.hpp"
 #include "borba/app/foreground.hpp"
 #include "borba/app/overloaded.hpp"
+#include "borba/app/recording.hpp"
 #include "borba/app/snapshot.hpp"
+#include "borba/core/clock.hpp"
 #include "borba/sources/schedule.hpp"
 #include "borba/sources/signal.hpp"
 #include "borba/sources/updater.hpp"
@@ -23,6 +29,41 @@ namespace {
 
 constexpr std::string_view RECORDING_REFUSAL = "this is a recording: nothing here can be acted on";
 constexpr char32_t REFRESH_KEY = U'R';
+constexpr std::size_t CLOCK_TEXT_BYTES = 16;
+constexpr std::int64_t SECONDS_PER_MINUTE = 60;
+constexpr std::uint64_t BYTES_PER_MEGABYTE = 1'048'576;
+/// A sample of the history stays on screen until the person moves: none is due within a day.
+constexpr std::chrono::hours HISTORY_STAYS{24};
+constexpr std::string_view PERMANENT_FILE_PREFIX = "recording-";
+constexpr std::string_view PERMANENT_FILE_SUFFIX = ".jsonl";
+
+/// The `YYYYMMDD-HHMMSS` stamp (UTC) of a moment, for file names.
+std::string stamp_of(std::chrono::system_clock::time_point moment) {
+    const auto since_epoch =
+        std::chrono::duration_cast<std::chrono::seconds>(moment.time_since_epoch());
+    const auto seconds =
+        static_cast<std::uint64_t>(std::max<std::chrono::seconds::rep>(since_epoch.count(), 0));
+    return core::UtcDateTime::from_unix_seconds(seconds).file_stamp();
+}
+
+/// `14:32:10 (-12 s)`: the clock time of a sample and how long before the newest it was taken.
+std::string history_label_of(
+    std::chrono::system_clock::time_point at, std::chrono::system_clock::time_point newest) {
+    const std::time_t clock = std::chrono::system_clock::to_time_t(at);
+    std::tm local{};
+    localtime_r(&clock, &local);
+    std::array<char, CLOCK_TEXT_BYTES> time_text{};
+    std::strftime(time_text.data(), time_text.size(), "%H:%M:%S", &local);
+    const auto behind = std::chrono::duration_cast<std::chrono::seconds>(newest - at).count();
+    if (behind < SECONDS_PER_MINUTE) {
+        return std::format("{} (-{} s)", time_text.data(), behind);
+    }
+    return std::format(
+        "{} (-{}m {:02}s)",
+        time_text.data(),
+        behind / SECONDS_PER_MINUTE,
+        behind % SECONDS_PER_MINUTE);
+}
 
 std::string os_message(int code) {
     return std::generic_category().message(code);
@@ -148,8 +189,12 @@ void pin(tui::App& app, core::ProcessId id, const std::vector<std::size_t>& cpus
 
 } // namespace
 
-Replay::Replay(std::vector<tui::Model> models, std::chrono::milliseconds interval)
+Replay::Replay(
+    std::vector<tui::Model> models,
+    std::chrono::milliseconds interval,
+    std::vector<std::string> labels)
     : models_(std::move(models))
+    , labels_(std::move(labels))
     , interval_(interval)
     , shown_at_(std::chrono::steady_clock::now()) {}
 
@@ -157,7 +202,16 @@ void Replay::show(tui::App& app) const {
     if (position_ < models_.size()) {
         app.show_model(models_[position_]);
         app.set_replay(position_, models_.size());
+        if (position_ < labels_.size()) {
+            app.history_label = labels_[position_];
+        }
     }
+}
+
+void Replay::jump_to_last(tui::App& app) {
+    position_ = models_.empty() ? 0 : models_.size() - 1;
+    shown_at_ = std::chrono::steady_clock::now();
+    show(app);
 }
 
 void Replay::seek(tui::Seek direction, tui::App& app) {
@@ -188,8 +242,11 @@ Session::Session(
     , alert_settings_(settings.alerts)
     , watcher_(settings.alerts, settings.interval)
     , state_file_(settings.state_file)
+    , recorder_settings_(settings.recorder)
     , replay_(std::move(replay))
     , gate_(std::move(gate)) {
+    recorder_.set_window(std::chrono::seconds(recorder_settings_.window_seconds));
+    refresh_recording_view();
     if (replay_.has_value()) {
         replay_->show(app_);
     }
@@ -306,6 +363,18 @@ Flow Session::dispatch(tui::Command command) {
         Flow operator()(const cmd::TestAlertAction& /*command*/) const {
             return refuse();
         }
+        Flow operator()(const cmd::SetRecorder& command) const {
+            return session().execute(command);
+        }
+        Flow operator()(const cmd::ExportRecording& command) const {
+            return session().execute(command);
+        }
+        Flow operator()(const cmd::OpenHistory& command) const {
+            return session().execute(command);
+        }
+        Flow operator()(const cmd::CloseHistory& command) const {
+            return session().execute(command);
+        }
 
         [[nodiscard]] Flow refuse() const {
             session().refuse_on_recording();
@@ -339,6 +408,14 @@ Flow Session::execute(tui::Command command) {
         save_alert_settings(save->settings);
     } else if (const auto* test = std::get_if<cmd::TestAlertAction>(&command)) {
         test_alert_action(test->settings);
+    } else if (const auto* recorder = std::get_if<cmd::SetRecorder>(&command)) {
+        apply_recorder(recorder->settings);
+    } else if (std::holds_alternative<cmd::ExportRecording>(command)) {
+        export_history();
+    } else if (std::holds_alternative<cmd::OpenHistory>(command)) {
+        open_history();
+    } else if (std::holds_alternative<cmd::CloseHistory>(command)) {
+        close_history();
     } else {
         run_background(command);
     }
@@ -413,6 +490,10 @@ void Session::run_background(const tui::Command& command) {
         void operator()(const cmd::RunUpdate& /*command*/) const {}
         void operator()(const cmd::SaveAlertSettings& /*command*/) const {}
         void operator()(const cmd::TestAlertAction& /*command*/) const {}
+        void operator()(const cmd::SetRecorder& /*command*/) const {}
+        void operator()(const cmd::ExportRecording& /*command*/) const {}
+        void operator()(const cmd::OpenHistory& /*command*/) const {}
+        void operator()(const cmd::CloseHistory& /*command*/) const {}
 
         void report(std::string_view what, const std::expected<void, SpawnError>& started) const {
             report_start(session().app_, what, started);
@@ -448,6 +529,12 @@ void Session::apply(WorkerEvent update) {
     std::visit(
         Overloaded{
             [this](event::Model& model) {
+                if (!replay_.has_value() || browsing_history_) {
+                    record_sample(model.model);
+                }
+                if (browsing_history_) {
+                    return;
+                }
                 app_.apply_model(std::move(model.model));
                 app_.tick();
                 if (!replay_.has_value()) {
@@ -524,6 +611,176 @@ void Session::save_alert_settings(const tui::AlertSettings& settings) {
             std::format("alert settings applied, but not saved: {}", describe(saved.error())),
             tui::MessageKind::Error);
     }
+}
+
+/// Adds a sample to the queue, and to the permanent file when asked to.
+void Session::record_sample(const tui::Model& model) {
+    if (!recorder_settings_.enabled) {
+        return;
+    }
+    const auto now = std::chrono::system_clock::now();
+    tui::Model reduced = tui::reduced_for_recording(model, recorder_settings_.kept_processes);
+    if (recorder_settings_.mode == tui::RecorderMode::Permanent) {
+        write_permanent(reduced, now);
+    }
+    recorder_.push(now, std::move(reduced));
+    refresh_recording_view();
+}
+
+/// Writes one sample to the permanent file, opening it on the first one. When the file cannot be
+/// written or reaches its cap, the recorder goes back to keeping only the queue.
+void Session::write_permanent(const tui::Model& model, std::chrono::system_clock::time_point at) {
+    const auto stop = [this](const std::string& reason) {
+        permanent_file_.reset();
+        recorder_settings_.mode = tui::RecorderMode::Rolling;
+        app_.notify(reason, tui::MessageKind::Error);
+        if (state_file_.has_value()) {
+            const auto saved = save_recorder_settings(*state_file_, recorder_settings_);
+            if (!saved.has_value()) {
+                app_.notify(
+                    std::format("recorder settings not saved: {}", describe(saved.error())),
+                    tui::MessageKind::Error);
+            }
+        }
+    };
+    if (!permanent_file_.has_value()) {
+        if (!state_file_.has_value()) {
+            stop("cannot record permanently: HOME is not set, so there is nowhere to write");
+            return;
+        }
+        const std::filesystem::path directory = std::filesystem::path(*state_file_).parent_path();
+        std::error_code failure;
+        std::filesystem::create_directories(directory, failure);
+        const std::string path =
+            (directory /
+             std::format("{}{}{}", PERMANENT_FILE_PREFIX, stamp_of(at), PERMANENT_FILE_SUFFIX))
+                .string();
+        auto created = PrivateFile::create_new(path);
+        if (!created.has_value()) {
+            stop(std::format("cannot start {}: {}", path, created.error().message()));
+            return;
+        }
+        permanent_file_.emplace(std::move(*created));
+        permanent_path_ = path;
+        permanent_bytes_ = 0;
+    }
+    const std::string line = model_json(model, CommandLines::Omit).render() + '\n';
+    const std::uint64_t cap =
+        static_cast<std::uint64_t>(recorder_settings_.max_megabytes) * BYTES_PER_MEGABYTE;
+    if (permanent_bytes_ + line.size() > cap) {
+        stop(
+            std::format(
+                "the recording file reached {} MB: recording is rolling again",
+                recorder_settings_.max_megabytes));
+        return;
+    }
+    const auto written = permanent_file_->write_all(line);
+    if (!written.has_value()) {
+        stop(std::format("the recording file could not be written: {}", written.error().message()));
+        return;
+    }
+    permanent_bytes_ += line.size();
+}
+
+/// Uses new recorder settings from now on and keeps them for the next run.
+void Session::apply_recorder(const tui::RecorderSettings& settings) {
+    const bool keeps_writing = settings.enabled && settings.mode == tui::RecorderMode::Permanent;
+    recorder_settings_ = settings;
+    recorder_.set_window(std::chrono::seconds(settings.window_seconds));
+    if (!keeps_writing) {
+        permanent_file_.reset();
+    }
+    refresh_recording_view();
+    app_.notify(
+        settings.enabled ? std::format("recording on ({})", tui::recorder_mode_name(settings.mode))
+                         : std::string("recording off"),
+        tui::MessageKind::Info);
+    if (!state_file_.has_value()) {
+        return;
+    }
+    const auto saved = save_recorder_settings(*state_file_, settings);
+    if (!saved.has_value()) {
+        app_.notify(
+            std::format("recorder settings applied, but not saved: {}", describe(saved.error())),
+            tui::MessageKind::Error);
+    }
+}
+
+/// Saves what the queue holds to a file in the current directory.
+void Session::export_history() {
+    std::error_code failure;
+    const std::filesystem::path directory = std::filesystem::current_path(failure);
+    if (failure) {
+        app_.notify(
+            std::format("export failed: cannot find the current directory: {}", failure.message()),
+            tui::MessageKind::Error);
+        return;
+    }
+    const auto written =
+        export_recording(directory.string(), recorder_.samples(), std::chrono::system_clock::now());
+    if (!written.has_value()) {
+        app_.notify(
+            std::format("export failed: {}", describe(written.error())), tui::MessageKind::Error);
+        return;
+    }
+    last_export_ = *written;
+    refresh_recording_view();
+    app_.notify(std::format("recording exported to {}", *written), tui::MessageKind::Info);
+}
+
+/// Shows the recorded samples, oldest to newest, starting at the newest, and pauses the live ones.
+void Session::open_history() {
+    if (browsing_history_) {
+        return;
+    }
+    if (replay_.has_value()) {
+        app_.notify("a recording is already being shown", tui::MessageKind::Error);
+        return;
+    }
+    const auto& samples = recorder_.samples();
+    if (samples.empty()) {
+        app_.notify(
+            "nothing has been recorded yet: turn the recorder on with g", tui::MessageKind::Error);
+        return;
+    }
+    std::vector<tui::Model> models;
+    std::vector<std::string> labels;
+    models.reserve(samples.size());
+    labels.reserve(samples.size());
+    const auto newest = samples.back().at;
+    for (const tui::Recorded& sample : samples) {
+        models.push_back(sample.model);
+        labels.push_back(history_label_of(sample.at, newest));
+    }
+    replay_.emplace(std::move(models), HISTORY_STAYS, std::move(labels));
+    browsing_history_ = true;
+    app_.playback = tui::Playback::Paused;
+    replay_->jump_to_last(app_);
+}
+
+/// Goes back to the live machine.
+void Session::close_history() {
+    if (!browsing_history_) {
+        return;
+    }
+    replay_.reset();
+    browsing_history_ = false;
+    app_.replay.reset();
+    app_.history_label.reset();
+    app_.playback = tui::Playback::Live;
+}
+
+/// Tells the Recording tab what the recorder holds now.
+void Session::refresh_recording_view() {
+    app_.recording = tui::RecordingView{
+        .settings = recorder_settings_,
+        .samples = recorder_.samples().size(),
+        .span = recorder_.span(),
+        .bytes = recorder_.approximate_bytes(),
+        .file = permanent_file_.has_value() ? permanent_path_ : std::nullopt,
+        .file_bytes = permanent_bytes_,
+        .last_export = last_export_,
+    };
 }
 
 /// Fires the action once with sample values, so the person can see it work.

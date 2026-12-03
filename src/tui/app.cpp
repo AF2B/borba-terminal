@@ -72,6 +72,8 @@ constexpr std::uint8_t MESSAGE_TTL_TICKS = 4;
 constexpr std::ptrdiff_t PAGE_ROWS = 10;
 constexpr std::size_t PAGE_STEP = 10;
 constexpr std::uint32_t FIRST_TAB_DIGIT = 1;
+constexpr std::uint32_t TENTH_TAB_DIGIT = 0;
+constexpr std::size_t TENTH_TAB_POSITION = 9;
 constexpr std::size_t WHEEL_ROWS = 3;
 constexpr std::string_view SERVICE_SUFFIX = ".service";
 constexpr std::string_view PACNEW_SUFFIX = ".pacnew";
@@ -352,6 +354,9 @@ std::optional<Command> App::dispatch_key(Key key) {
     case Key::Kind::BackTab:
         return select_tab(tab_wrapping(static_cast<std::ptrdiff_t>(tab_index(tab)) - 1));
     case Key::Kind::Escape:
+        if (history_label.has_value()) {
+            return Command{command::CloseHistory{}};
+        }
         filter.clear();
         return std::nullopt;
     case Key::Kind::Left:
@@ -359,6 +364,9 @@ std::optional<Command> App::dispatch_key(Key key) {
     case Key::Kind::Right:
         return Command{command::SeekTo{Seek::Forward}};
     case Key::Kind::Enter:
+        if (tab == Tab::Recording) {
+            return Command{command::OpenHistory{}};
+        }
         return request_detail();
     case Key::Kind::Backspace:
         return std::nullopt;
@@ -464,11 +472,48 @@ void App::select_position(std::size_t position) {
     case Tab::Boot:
     case Tab::Logs:
     case Tab::Gpu:
+    case Tab::Recording:
         break;
     }
 }
 
+std::optional<Command> App::handle_recording_char(char32_t character) {
+    RecorderSettings settings = recording.settings;
+    switch (character) {
+    case U'g':
+        settings.enabled = !settings.enabled;
+        break;
+    case U'm':
+        settings.mode = settings.mode == RecorderMode::Rolling ? RecorderMode::Permanent
+                                                               : RecorderMode::Rolling;
+        break;
+    case U'+':
+    case U'=':
+        settings.window_seconds =
+            std::min(settings.window_seconds + WINDOW_STEP_SECONDS, MAX_WINDOW_SECONDS);
+        break;
+    case U'-':
+        settings.window_seconds = std::max(
+            settings.window_seconds > WINDOW_STEP_SECONDS
+                ? settings.window_seconds - WINDOW_STEP_SECONDS
+                : MIN_WINDOW_SECONDS,
+            MIN_WINDOW_SECONDS);
+        break;
+    default:
+        return std::nullopt;
+    }
+    return Command{command::SetRecorder{settings}};
+}
+
 std::optional<Command> App::handle_char(char32_t character) {
+    if (tab == Tab::Recording) {
+        if (character == U'e') {
+            return Command{command::ExportRecording{}};
+        }
+        if (auto changed = handle_recording_char(character)) {
+            return changed;
+        }
+    }
     const bool on_pacman = tab == Tab::Pacman;
     if (on_pacman) {
         switch (character) {
@@ -546,6 +591,10 @@ std::optional<Command> App::handle_char(char32_t character) {
         const std::uint32_t digit = character - U'0';
         if (digit >= FIRST_TAB_DIGIT && digit - FIRST_TAB_DIGIT < ALL_TABS.size()) {
             return select_tab(ALL_TABS[digit - FIRST_TAB_DIGIT]);
+        }
+        // The tenth tab has no digit of its own: 0 comes after 9 on the keyboard.
+        if (digit == TENTH_TAB_DIGIT && ALL_TABS.size() > TENTH_TAB_POSITION) {
+            return select_tab(ALL_TABS[TENTH_TAB_POSITION]);
         }
     }
     return std::nullopt;
@@ -647,6 +696,8 @@ std::optional<Command> App::request_export() {
         }
         content = export_content::Containers{containers.value};
         break;
+    case Tab::Recording:
+        return Command{command::ExportRecording{}};
     case Tab::Connections:
     case Tab::Boot:
     case Tab::Logs:
@@ -1001,6 +1052,7 @@ std::optional<Command> App::navigate(Nav nav) {
     case Tab::Boot:
     case Tab::Logs:
     case Tab::Gpu:
+    case Tab::Recording:
         scroll = std::min(
             move_by(scroll, delta, std::numeric_limits<std::size_t>::max() / 2), max_scroll);
         break;

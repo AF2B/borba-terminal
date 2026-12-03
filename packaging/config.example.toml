@@ -42,3 +42,16 @@ notify = false
 # {kind}, {value}, {threshold} and {top} (the heaviest processes) are replaced.
 # Example: on_alert = ["logger", "-t", "borba-terminal", "{kind} {value} (limit {threshold}): {top}"]
 on_alert = []
+
+# The recorder keeps the last few minutes of samples so the Recording tab can go back in time.
+# It is off until switched on (press g on the Recording tab); `enabled` here is the starting state.
+[recorder]
+enabled = false
+# "rolling" forgets samples older than the window; "permanent" also writes every sample to a file.
+mode = "rolling"
+# How far back the rolling queue reaches, in seconds (30 to 3600).
+window_seconds = 180
+# Cap of the permanent file, in megabytes (1 to 4096); recording stops when it is reached.
+max_megabytes = 256
+# Processes kept per sample, by CPU and, separately, by memory (5 to 200).
+top_processes = 40
