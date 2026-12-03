@@ -297,7 +297,7 @@ private:
     void jump_to_top();
     void select_position(std::size_t position);
     [[nodiscard]] std::optional<Command> handle_char(char32_t character);
-    [[nodiscard]] std::optional<Command> handle_recording_char(char32_t character);
+    [[nodiscard]] std::optional<Command> handle_recording_char(char32_t character) const;
     [[nodiscard]] std::optional<Command> select_tab(Tab target);
     [[nodiscard]] std::optional<Command> request_reload();
     [[nodiscard]] std::optional<Command> request_containers();

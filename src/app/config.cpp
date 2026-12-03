@@ -253,7 +253,7 @@ read_recorder(const toml::table& table, std::string_view path) {
         recorder.mode = tui::recorder_mode_from_name(**mode_text);
         if (!recorder.mode.has_value()) {
             return std::unexpected(
-                parse_failure(path, "`recorder.mode` must be \"rolling\" or \"permanent\""));
+                parse_failure(path, R"(`recorder.mode` must be "rolling" or "permanent")"));
         }
     }
     return recorder;

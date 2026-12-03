@@ -53,16 +53,15 @@ std::string history_label_of(
     std::tm local{};
     localtime_r(&clock, &local);
     std::array<char, CLOCK_TEXT_BYTES> time_text{};
-    std::strftime(time_text.data(), time_text.size(), "%H:%M:%S", &local);
+    const std::size_t written =
+        std::strftime(time_text.data(), time_text.size(), "%H:%M:%S", &local);
+    const std::string_view clock_text(time_text.data(), written);
     const auto behind = std::chrono::duration_cast<std::chrono::seconds>(newest - at).count();
     if (behind < SECONDS_PER_MINUTE) {
-        return std::format("{} (-{} s)", time_text.data(), behind);
+        return std::format("{} (-{} s)", clock_text, behind);
     }
     return std::format(
-        "{} (-{}m {:02}s)",
-        time_text.data(),
-        behind / SECONDS_PER_MINUTE,
-        behind % SECONDS_PER_MINUTE);
+        "{} (-{}m {:02}s)", clock_text, behind / SECONDS_PER_MINUTE, behind % SECONDS_PER_MINUTE);
 }
 
 std::string os_message(int code) {
