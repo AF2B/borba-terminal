@@ -86,8 +86,7 @@ ProcessStatics StaticsResolver::read(
         }
     }
 
-    return ProcessStatics(
-        std::move(user), std::move(unit), std::move(package), read_command(directory, sample));
+    return {std::move(user), std::move(unit), std::move(package), read_command(directory, sample)};
 }
 
 } // namespace borba::sources

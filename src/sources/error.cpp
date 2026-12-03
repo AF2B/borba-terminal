@@ -1,7 +1,7 @@
 #include "borba/sources/error.hpp"
 
 #include <cerrno>
-#include <cstring>
+#include <system_error>
 #include <utility>
 
 namespace borba::sources {
@@ -71,9 +71,7 @@ bool IoFailure::is_vanished() const noexcept {
 }
 
 std::string IoFailure::message() const {
-    // strerror's buffer is shared; copy it out right away.
-    return std::string(std::strerror(code)) + " (os error " + std::to_string(code) +
-           ")"; // NOLINT(concurrency-mt-unsafe)
+    return std::generic_category().message(code) + " (os error " + std::to_string(code) + ")";
 }
 
 std::string describe(const CommandError& error) {

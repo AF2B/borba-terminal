@@ -48,8 +48,8 @@ public:
     ///
     /// @param entry the socket table line
     /// @param owners processes holding the socket; empty when unknown
-    Connection(core::SocketEntry entry, std::vector<SocketOwner> owners)
-        : entry_(std::move(entry))
+    Connection(const core::SocketEntry& entry, std::vector<SocketOwner> owners)
+        : entry_(entry)
         , owners_(std::move(owners)) {}
 
     /// The socket table line.

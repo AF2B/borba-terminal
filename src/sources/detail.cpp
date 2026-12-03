@@ -80,9 +80,9 @@ sockets_of(const std::string& proc_root, const std::vector<OpenDescriptor>& desc
         return {};
     }
     std::vector<core::SocketEntry> mine;
-    for (core::SocketEntry& entry : tables->entries) {
+    for (const core::SocketEntry& entry : tables->entries) {
         if (std::ranges::find(inodes, entry.inode()) != inodes.end()) {
-            mine.push_back(std::move(entry));
+            mine.push_back(entry);
         }
     }
     return mine;

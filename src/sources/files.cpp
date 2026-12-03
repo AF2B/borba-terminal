@@ -2,10 +2,10 @@
 
 #include <array>
 #include <cerrno>
+#include <climits>
 #include <system_error>
 
 #include <fcntl.h>
-#include <limits.h>
 #include <sys/stat.h>
 #include <sys/statvfs.h>
 #include <unistd.h>
@@ -17,7 +17,7 @@ namespace borba::sources {
 
 namespace {
 
-constexpr std::size_t READ_CHUNK = 16 * 1'024;
+constexpr std::size_t READ_CHUNK = 16'384;
 constexpr mode_t PRIVATE_FILE_MODE = 0600;
 
 /// Closes a file descriptor when it goes out of scope.

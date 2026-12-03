@@ -13,15 +13,16 @@
 
 #include "borba/core/text.hpp"
 
-extern char** environ; // NOLINT(readability-redundant-declaration)
+// NOLINTNEXTLINE(readability-redundant-declaration,cppcoreguidelines-avoid-non-const-global-variables)
+extern char** environ;
 
 namespace borba::sources {
 
 namespace {
 
 constexpr std::size_t STDERR_CONTEXT_CHARS = 200;
-constexpr std::size_t STDERR_LIMIT_BYTES = 64 * 1'024;
-constexpr std::size_t READ_CHUNK = 16 * 1'024;
+constexpr std::size_t STDERR_LIMIT_BYTES = 65'536;
+constexpr std::size_t READ_CHUNK = 16'384;
 constexpr int POLL_FOREVER = -1;
 constexpr const char* NULL_DEVICE = "/dev/null";
 constexpr std::size_t PIPE_ENDS = 2;
@@ -110,7 +111,7 @@ struct Captured {
 };
 
 /// Reads both pipes until each reaches end of file, keeping a bounded part of standard error.
-void drain(Pipe& output, Pipe& error, Captured& captured) {
+void drain(const Pipe& output, const Pipe& error, Captured& captured) {
     std::array<pollfd, PIPE_ENDS> watched = {
         {{output.read_end(), POLLIN, 0}, {error.read_end(), POLLIN, 0}}};
     std::array<char, READ_CHUNK> chunk{};
@@ -125,6 +126,7 @@ void drain(Pipe& output, Pipe& error, Captured& captured) {
         }
         for (std::size_t index = 0; index < watched.size(); ++index) {
             pollfd& stream = watched[index];
+            // NOLINTNEXTLINE(bugprone-signed-bitwise): `poll` reports events as signed shorts.
             if (stream.fd < 0 || (stream.revents & (POLLIN | POLLHUP | POLLERR)) == 0) {
                 continue;
             }

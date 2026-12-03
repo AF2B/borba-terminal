@@ -5,6 +5,7 @@
 #  - modernize-use-designated-initializers: two-field aggregates read fine positionally.
 #  - readability-trivial-switch: a one-case switch keeps the match exhaustive if a case is added.
 #  - readability-trailing-comma: clang-format decides how lists wrap.
+#  - performance-inefficient-string-concatenation: path building is clearer with `+`.
 Checks: >
   -*,
   bugprone-*,
@@ -30,7 +31,8 @@ Checks: >
   -modernize-use-designated-initializers,
   -misc-no-recursion,
   -readability-trivial-switch,
-  -readability-trailing-comma
+  -readability-trailing-comma,
+  -performance-inefficient-string-concatenation
 WarningsAsErrors: '*'
 HeaderFilterRegex: '.*/include/borba/.*'
 CheckOptions:
