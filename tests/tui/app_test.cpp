@@ -503,9 +503,9 @@ TEST_CASE("app: the selection follows the process, not the row") {
 }
 
 TEST_CASE("app: the filter matches any column and can be cleared") {
-    App app = app_with({row(10, 0, 5, "firefox"), row(11, 0, 5, "rustc")});
+    App app = app_with({row(10, 0, 5, "firefox"), row(11, 0, 5, "compiler")});
     (void)app.handle_key(key(U'/'));
-    type(app, "RUST");
+    type(app, "COMPILER");
     CHECK(pids(app) == std::vector<std::uint32_t>{11});
     (void)app.handle_key(key(Key::Kind::Enter));
     CHECK(app.input == InputMode::Normal);

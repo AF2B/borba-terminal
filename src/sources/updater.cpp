@@ -14,7 +14,7 @@ namespace {
 constexpr std::string_view SUDO = "sudo";
 constexpr std::string_view PACMAN = "pacman";
 constexpr std::string_view PACDIFF = "pacdiff";
-constexpr std::string_view SNAPSHOT_NOTE = "borbatop: before update";
+constexpr std::string_view SNAPSHOT_NOTE = "terminal: before update";
 constexpr std::array<std::string_view, 2> AUR_HELPERS = {"yay", "paru"};
 constexpr std::size_t MAX_PACKAGE_CHARS = 256;
 constexpr std::string_view PACKAGE_PUNCTUATION = "@._+-";
