@@ -1,0 +1,151 @@
+/// @file
+/// Text helpers for parsing kernel files: splitting, trimming, numbers and padding.
+
+#pragma once
+
+#include <charconv>
+#include <cstddef>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <utility>
+
+namespace borba::core {
+
+/// Two halves of a text split around a separator.
+using SplitPair = std::pair<std::string_view, std::string_view>;
+
+/// Whether `character` is ASCII whitespace (space, tab, newline, carriage return, FF, VT).
+[[nodiscard]] constexpr bool is_ascii_whitespace(char character) noexcept {
+    return character == ' ' || (character >= '\t' && character <= '\r');
+}
+
+/// Whether `character` is an ASCII decimal digit.
+[[nodiscard]] constexpr bool is_ascii_digit(char character) noexcept {
+    return character >= '0' && character <= '9';
+}
+
+/// Whether `text` is non-empty and made only of ASCII digits.
+///
+/// @param text the text to check
+[[nodiscard]] bool all_ascii_digits(std::string_view text) noexcept;
+
+/// Splits at the first occurrence of `separator`.
+///
+/// @param text the text to split
+/// @param separator the character to look for
+/// @return the parts before and after it, or `std::nullopt` when it is absent
+[[nodiscard]] std::optional<SplitPair> split_once(std::string_view text, char separator) noexcept;
+
+/// Splits at the last occurrence of `separator`.
+///
+/// @param text the text to split
+/// @param separator the character to look for
+/// @return the parts before and after it, or `std::nullopt` when it is absent
+[[nodiscard]] std::optional<SplitPair> rsplit_once(std::string_view text, char separator) noexcept;
+
+/// Removes `prefix` from the start of `text`.
+///
+/// @param text the text to strip
+/// @param prefix what to remove
+/// @return the rest, or `std::nullopt` when `text` does not start with `prefix`
+[[nodiscard]] std::optional<std::string_view>
+strip_prefix(std::string_view text, std::string_view prefix) noexcept;
+
+/// Removes `suffix` from the end of `text`.
+///
+/// @param text the text to strip
+/// @param suffix what to remove
+/// @return the rest, or `std::nullopt` when `text` does not end with `suffix`
+[[nodiscard]] std::optional<std::string_view>
+strip_suffix(std::string_view text, std::string_view suffix) noexcept;
+
+/// Removes ASCII whitespace from the start of `text`.
+[[nodiscard]] std::string_view trim_start(std::string_view text) noexcept;
+
+/// Removes ASCII whitespace from the end of `text`.
+[[nodiscard]] std::string_view trim_end(std::string_view text) noexcept;
+
+/// Removes ASCII whitespace from both ends of `text`.
+[[nodiscard]] std::string_view trim(std::string_view text) noexcept;
+
+/// Parses a whole integer; the entire text must be consumed.
+///
+/// @tparam Number integral target type
+/// @param text the text to parse
+/// @return the number, or `std::nullopt` when the text is empty, malformed or out of range
+template <typename Number>
+[[nodiscard]] std::optional<Number> parse_number(std::string_view text) noexcept {
+    Number value{};
+    const char* const end = text.data() + text.size();
+    const auto result = std::from_chars(text.data(), end, value);
+    if (text.empty() || result.ec != std::errc{} || result.ptr != end) {
+        return std::nullopt;
+    }
+    return value;
+}
+
+/// Walks the whitespace-separated words of a text, without allocating.
+class Tokens {
+public:
+    /// Starts at the beginning of `text`.
+    ///
+    /// @param text the text to walk; must outlive this object
+    explicit Tokens(std::string_view text) noexcept
+        : rest_(text) {}
+
+    /// The next word, or `std::nullopt` once the text is used up.
+    [[nodiscard]] std::optional<std::string_view> next() noexcept;
+
+    /// What has not been consumed yet, whitespace included.
+    [[nodiscard]] std::string_view rest() const noexcept {
+        return rest_;
+    }
+
+private:
+    std::string_view rest_;
+};
+
+/// Walks the lines of a text (split on `\n`, a trailing `\r` removed), without allocating.
+class Lines {
+public:
+    /// Starts at the beginning of `text`.
+    ///
+    /// @param text the text to walk; must outlive this object
+    explicit Lines(std::string_view text) noexcept
+        : rest_(text) {}
+
+    /// The next line, or `std::nullopt` once the text is used up.
+    [[nodiscard]] std::optional<std::string_view> next() noexcept;
+
+private:
+    std::string_view rest_;
+};
+
+/// Number of characters when `text` is read as UTF-8 (one per code point).
+[[nodiscard]] std::size_t display_width(std::string_view text) noexcept;
+
+/// Pads on the left with spaces until `text` is `width` characters wide.
+///
+/// @param text the text to pad
+/// @param width the minimum width, in characters
+[[nodiscard]] std::string pad_left(std::string_view text, std::size_t width);
+
+/// Pads on the right with spaces until `text` is `width` characters wide.
+///
+/// @param text the text to pad
+/// @param width the minimum width, in characters
+[[nodiscard]] std::string pad_right(std::string_view text, std::size_t width);
+
+/// Lower-cases the ASCII letters of `text`.
+[[nodiscard]] std::string to_lower_ascii(std::string_view text);
+
+/// Replaces every occurrence of `from` with `to`.
+///
+/// @param text the text to rewrite
+/// @param from what to look for; an empty value leaves the text unchanged
+/// @param to what to put in its place
+[[nodiscard]] std::string
+replace_all(std::string_view text, std::string_view from, std::string_view to);
+
+} // namespace borba::core
