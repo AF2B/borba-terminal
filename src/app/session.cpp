@@ -1,3 +1,5 @@
+#include "borba/app/session.hpp"
+
 #include <filesystem>
 #include <format>
 #include <functional>
@@ -9,7 +11,6 @@
 #include "borba/app/export.hpp"
 #include "borba/app/foreground.hpp"
 #include "borba/app/overloaded.hpp"
-#include "borba/app/session.hpp"
 #include "borba/app/snapshot.hpp"
 #include "borba/sources/schedule.hpp"
 #include "borba/sources/signal.hpp"
