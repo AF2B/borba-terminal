@@ -35,7 +35,7 @@ namespace borba::tui {
 /// Only a left-button press and the vertical wheel count; moves, drags and releases do not.
 ///
 /// @param event the event read from the terminal
-[[nodiscard]] std::optional<Mouse> mouse_from_event(const ftxui::Event& event);
+[[nodiscard]] std::optional<Mouse> mouse_from_event(ftxui::Event event);
 
 /// The FTXUI color for a program color.
 ///

@@ -91,11 +91,11 @@ std::optional<Key> key_from_event(const ftxui::Event& event) {
     return std::nullopt;
 }
 
-std::optional<Mouse> mouse_from_event(const ftxui::Event& event) {
+std::optional<Mouse> mouse_from_event(ftxui::Event event) {
     if (!event.is_mouse()) {
         return std::nullopt;
     }
-    const ftxui::Mouse& mouse = const_cast<ftxui::Event&>(event).mouse();
+    const ftxui::Mouse& mouse = event.mouse();
     if (mouse.control || mouse.meta || mouse.shift) {
         return std::nullopt;
     }
