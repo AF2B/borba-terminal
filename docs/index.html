@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Borba Top — Gerenciador de tarefas para terminal</title>
-<meta name="description" content="Borba Top (borbatop): gerenciador de tarefas TUI nativo para Linux, feito para Arch. Processos, serviços systemd, pacman, sockets, boot, logs, GPU e containers numa tela só.">
+<title>Borba Terminal — Caixa de ferramentas para terminal</title>
+<meta name="description" content="Borba Terminal (terminal): caixa de ferramentas TUI nativa para Linux, feita para Arch. Processos, serviços systemd, pacman, sockets, boot, logs, GPU e containers numa tela só.">
 <meta name="color-scheme" content="dark">
 <style>
 /* Fonts embedded from ~/Documents/borba-design-system/fonts (offline, no CDN). */
@@ -246,16 +246,16 @@ footer i { color: var(--status-ok); font-style: normal; }
       <a href="#decisoes">Decisões</a>
       <a href="https://github.com/AF2B/borbatop" rel="noopener">GitHub</a>
     </nav>
-    <div class="status"><i>●</i> v3</div>
+    <div class="status"><i>●</i> v4</div>
   </div>
 </header>
 
 <main>
 <section class="hero">
   <div class="wrap">
-    <div class="label">// Rust · Linux nativo · Arch</div>
+    <div class="label">// C++23 · Linux nativo · Arch</div>
     <h1>Gerenciador de tarefas.<br><span>No terminal. Para Arch.</span></h1>
-    <p>Processos, serviços systemd, pacman, sockets, boot, logs, GPU e containers numa tela só. Lê <code>/proc</code>, <code>/sys</code> e cgroup v2 direto, sem daemon, sem GUI, sem runtime. Binário único, escrito em Rust.</p>
+    <p>Processos, serviços systemd, pacman, sockets, boot, logs, GPU e containers numa tela só. Lê <code>/proc</code>, <code>/sys</code> e cgroup v2 direto, sem daemon, sem GUI. Binário único, escrito em C++23.</p>
     <div class="btns">
       <a class="btn primary" href="#preview">Testar o preview</a>
       <a class="btn outline" href="#arch">Integração com Arch</a>
@@ -271,9 +271,9 @@ footer i { color: var(--status-ok); font-style: normal; }
     <p class="lede">Clique no terminal e use o teclado. Dados sintéticos, atualizados a cada segundo. Nada aqui toca no seu sistema.</p>
 
     <div class="tui-frame">
-      <div class="tui-chrome"><span>kitty — borbatop</span><span>120×34</span></div>
+      <div class="tui-chrome"><span>kitty — terminal</span><span>120×34</span></div>
       <div class="tui-scroll">
-        <div class="tui" id="tui" tabindex="0" role="application" aria-label="Preview do Borba Top. Use o teclado: setas, 1 a 9, Enter, s, r, barra, K, n, c, a, p, espaço.">
+        <div class="tui" id="tui" tabindex="0" role="application" aria-label="Preview do Borba Terminal. Use o teclado: setas, 1 a 9, Enter, s, r, barra, K, n, c, a, p, espaço.">
           <div class="hint" id="tui-hint">▶ clique para focar · use o teclado</div>
           <div id="screen"></div>
         </div>
@@ -318,12 +318,12 @@ footer i { color: var(--status-ok); font-style: normal; }
     <div class="split" style="margin-top:40px">
       <div>
         <p class="sub">Para scripts e análise <span class="verified">● testado nesta máquina</span></p>
-<pre class="code">$ borbatop snapshot                     <span style="color:var(--grey)"># uma amostra em JSON</span>
-$ borbatop snapshot --with-commands     <span style="color:var(--grey)"># inclui linhas de comando</span>
-$ borbatop record trace.jsonl -n 120    <span style="color:var(--grey)"># 120 amostras, 1 por intervalo</span>
-$ borbatop replay trace.jsonl           <span style="color:var(--grey)"># a mesma tela, sobre a gravação</span>
-$ borbatop --no-mouse                   <span style="color:var(--grey)"># deixa o mouse para o terminal</span>
-<span style="color:var(--grey)"># dentro da tela: e salva a aba como borbatop-&lt;aba&gt;-&lt;data&gt;.json</span></pre>
+<pre class="code">$ terminal snapshot                      <span style="color:var(--grey)"># uma amostra em JSON</span>
+$ terminal snapshot --with-commands      <span style="color:var(--grey)"># inclui linhas de comando</span>
+$ terminal record trace.jsonl -n 120     <span style="color:var(--grey)"># 120 amostras, 1 por intervalo</span>
+$ terminal replay trace.jsonl            <span style="color:var(--grey)"># a mesma tela, sobre a gravação</span>
+$ terminal --no-mouse                    <span style="color:var(--grey)"># deixa o mouse para o terminal</span>
+<span style="color:var(--grey)"># dentro da tela: e salva a aba como borba-terminal-&lt;aba&gt;-&lt;data&gt;.json</span></pre>
       </div>
       <div>
         <p class="sub">Privacidade</p>
@@ -333,7 +333,7 @@ $ borbatop --no-mouse                   <span style="color:var(--grey)"># deixa 
           <li>Texto vindo de outros processos, do journal e do disco é limpo de caracteres de controle antes de aparecer.</li>
           <li>No replay, ações que mudam a máquina são recusadas.</li>
           <li>O arquivo exportado (<code>e</code>) também nasce 0600, sem linhas de comando e sem sobrescrever outro.</li>
-          <li>Atualizações rodam no terminal de verdade: a senha do <code>sudo</code> nunca passa pelo borbatop.</li>
+          <li>Atualizações rodam no terminal de verdade: a senha do <code>sudo</code> nunca passa pelo terminal.</li>
         </ul>
       </div>
     </div>
@@ -400,23 +400,23 @@ $ borbatop --no-mouse                   <span style="color:var(--grey)"># deixa 
       <div class="card">
         <div class="label">Empacotamento</div>
         <h3>PKGBUILD + AUR</h3>
-        <p>Um <code>borbatop-git</code> no AUR e, depois, um <code>borbatop</code> com release estável. Binário estático em libc dinâmica padrão (<code>gcc-libs</code>), sem Python, sem Node.</p>
+        <p>Um <code>borba-terminal-git</code> no AUR e, depois, um <code>borba-terminal</code> com release estável. Binário em libc dinâmica padrão (<code>gcc-libs</code>), sem Python, sem Node.</p>
       </div>
     </div>
 
     <div class="split" style="margin-top:48px">
       <div>
-        <p class="sub">PKGBUILD <span class="verified">● compilado e inspecionado com makepkg</span></p>
+        <p class="sub">PKGBUILD <span class="verified">● ainda não compilado com makepkg desde a v4</span></p>
 <pre class="code"># Maintainer: André Borba
-pkgname=borbatop
-pkgver=1
+pkgname=borba-terminal
+pkgver=4.0.0
 pkgrel=1
-pkgdesc='Native Linux task manager for the terminal, made for Arch'
+pkgdesc='Native Linux terminal toolbox for Arch: processes, services, packages and containers'
 arch=('x86_64' 'aarch64')
 url='https://github.com/AF2B/borbatop'
 license=('MIT' 'Apache-2.0')
 depends=('gcc-libs' 'glibc')
-makedepends=('cargo')
+makedepends=('cmake' 'ninja' 'gcc' 'ftxui' 'cli11' 'tomlplusplus' 'catch2')
 optdepends=('systemd: Services, Boot and Logs tabs'
             'pacman: Pacman tab and package names'
             'nvidia-utils: NVIDIA readings in the GPU tab'
@@ -427,37 +427,29 @@ optdepends=('systemd: Services, Boot and Logs tabs'
 source=("$pkgname-$pkgver.tar.gz::$url/archive/v$pkgver.tar.gz")
 sha256sums=('SKIP') # replace with the release tarball checksum
 
-prepare() {
-  cd "$pkgname-$pkgver"
-  export RUSTUP_TOOLCHAIN=stable
-  cargo fetch --locked --target "$(rustc -vV | sed -n 's/host: //p')"
-}
-
 build() {
-  cd "$pkgname-$pkgver"
-  export RUSTUP_TOOLCHAIN=stable
-  export CARGO_TARGET_DIR=target
-  cargo build --frozen --release --all-features
+  cd "borbatop-$pkgver"
+  cmake --preset release -DCMAKE_INSTALL_PREFIX=/usr
+  cmake --build --preset release
   for shell in bash zsh fish; do
-    target/release/borbatop completions "$shell" &gt; "borbatop.$shell"
+    build/release/src/app/terminal completions "$shell" &gt; "terminal.$shell"
   done
-  target/release/borbatop man &gt; borbatop.1
+  build/release/src/app/terminal man &gt; terminal.1
 }
 
 check() {
-  cd "$pkgname-$pkgver"
-  export RUSTUP_TOOLCHAIN=stable
-  # Only the pure crate: the others read /proc, systemd and pacman of the build host.
-  cargo test --frozen -p borbatop-core
+  cd "borbatop-$pkgver"
+  # Only the pure layers: the others read /proc, systemd and pacman of the build host.
+  ctest --preset release -R '^(core|tui)\.'
 }
 
 package() {
-  cd "$pkgname-$pkgver"
-  install -Dm755 target/release/borbatop "$pkgdir/usr/bin/borbatop"
-  install -Dm644 borbatop.1 "$pkgdir/usr/share/man/man1/borbatop.1"
-  install -Dm644 borbatop.bash "$pkgdir/usr/share/bash-completion/completions/borbatop"
-  install -Dm644 borbatop.zsh "$pkgdir/usr/share/zsh/site-functions/_borbatop"
-  install -Dm644 borbatop.fish "$pkgdir/usr/share/fish/vendor_completions.d/borbatop.fish"
+  cd "borbatop-$pkgver"
+  DESTDIR="$pkgdir" cmake --install build/release
+  install -Dm644 terminal.1 "$pkgdir/usr/share/man/man1/terminal.1"
+  install -Dm644 terminal.bash "$pkgdir/usr/share/bash-completion/completions/terminal"
+  install -Dm644 terminal.zsh "$pkgdir/usr/share/zsh/site-functions/_terminal"
+  install -Dm644 terminal.fish "$pkgdir/usr/share/fish/vendor_completions.d/terminal.fish"
   install -Dm644 packaging/config.example.toml "$pkgdir/usr/share/doc/$pkgname/config.example.toml"
   install -Dm644 LICENSE-MIT "$pkgdir/usr/share/licenses/$pkgname/LICENSE-MIT"
   install -Dm644 LICENSE-APACHE "$pkgdir/usr/share/licenses/$pkgname/LICENSE-APACHE"
@@ -466,15 +458,15 @@ package() {
       <div>
         <p class="sub">Instalação (proposta)</p>
 <pre class="code"><span style="color:var(--grey)"># pacote ainda não existe no AUR</span>
-$ paru -S borbatop-git
-$ yay  -S borbatop-git
+$ paru -S borba-terminal-git
+$ yay  -S borba-terminal-git
 
 <span style="color:var(--grey)"># ou, direto do código</span>
 $ git clone https://github.com/AF2B/borbatop.git &amp;&amp; cd borbatop
-$ cargo install --path crates/borbatop
+$ make install                        <span style="color:var(--grey)"># ~/.local/bin/terminal</span>
 
 <span style="color:var(--grey)"># dependências de runtime</span>
-$ pacman -Qi borbatop-git | grep Depends
+$ pacman -Qi borba-terminal-git | grep Depends
 Depends On : gcc-libs</pre>
         <p class="sub" style="margin-top:28px">Permissões</p>
         <p class="lede" style="margin:0;font-size:15px">Roda como usuário comum. Vê os próprios processos por inteiro e os de outros usuários em modo leitura reduzida (o kernel limita <code>/proc/[pid]/fd</code>, <code>io</code> e <code>maps</code>). Sinal em processo alheio devolve <code>EPERM</code>, mostrado como erro, nunca como crash. Renice para prioridade maior exige root; para menor, nunca.</p>
@@ -487,16 +479,16 @@ Depends On : gcc-libs</pre>
   <div class="wrap">
     <div class="label">04 · Arquitetura</div>
     <h2>Núcleo puro, efeitos nas bordas.</h2>
-    <p class="lede">Workspace Cargo em quatro crates, sem <code>unsafe</code> e com 328 testes. O núcleo não faz I/O nem lê relógio: recebe texto ou números e devolve valores. Isso o torna testável sem Linux.</p>
+    <p class="lede">Quatro bibliotecas CMake, <code>-Werror</code> em tudo, sanitizers no CI e 420 testes. O núcleo não faz I/O nem lê relógio: recebe texto ou números e devolve valores. Isso o torna testável sem Linux.</p>
 
     <div class="tablewrap" style="margin-bottom:40px">
       <table>
-        <thead><tr><th>Crate</th><th>Responsabilidade</th><th>Pureza</th></tr></thead>
+        <thead><tr><th>Biblioteca</th><th>Responsabilidade</th><th>Pureza</th></tr></thead>
         <tbody>
-          <tr><td>borbatop-core</td><td>Tipos de domínio (<code>ProcessState</code>, <code>Permille</code>, <code>SocketState</code>), parsers de <code>/proc</code> e de comandos, delta de amostras, árvore, JSON próprio. <code>enum</code>s fechados, sem <code>String</code> solta.</td><td><strong>pura</strong>, sem I/O</td></tr>
-          <tr><td>borbatop-sources</td><td>Leitura de <code>/proc</code>, <code>/sys</code>, cgroup, <code>systemctl</code>, <code>systemd-analyze</code>, banco local do pacman; <code>pidfd</code>, <code>statvfs</code>, <code>setpriority</code> e <code>sched_setaffinity</code> (via <code>rustix</code>, sem <code>unsafe</code>). Buffers reaproveitados entre ciclos.</td><td>efeitos</td></tr>
-          <tr><td>borbatop-tui</td><td>Renderização, teclado, mouse, diálogos, alertas. Recebe um <code>Model</code> imutável e devolve <code>Command</code>s.</td><td>efeitos</td></tr>
-          <tr><td>borbatop</td><td>Binário: threads, configuração TOML, CLI (<code>snapshot</code>, <code>record</code>, <code>replay</code>), relatórios das abas.</td><td>borda</td></tr>
+          <tr><td>borba_core</td><td>Tipos de domínio (<code>ProcessState</code>, <code>Permille</code>, <code>SocketState</code>), parsers de <code>/proc</code> e de comandos, delta de amostras, árvore, JSON próprio. <code>enum class</code> fechados, tipos fortes, sem <code>std::string</code> solta.</td><td><strong>pura</strong>, sem I/O</td></tr>
+          <tr><td>borba_sources</td><td>Leitura de <code>/proc</code>, <code>/sys</code>, cgroup, <code>systemctl</code>, <code>systemd-analyze</code>, banco local do pacman; <code>pidfd</code>, <code>statvfs</code>, <code>setpriority</code> e <code>sched_setaffinity</code> direto da libc, sem exceção para falha esperada. Buffers reaproveitados entre ciclos.</td><td>efeitos</td></tr>
+          <tr><td>borba_tui</td><td>Renderização numa grade de células (<code>Canvas</code>), teclado, mouse, diálogos, alertas. Recebe um <code>Model</code> imutável e devolve <code>Command</code>s; só <code>terminal.cpp</code> conhece o FTXUI.</td><td>efeitos</td></tr>
+          <tr><td>borba_app</td><td>Executável <code>terminal</code>: threads, fila de eventos, configuração TOML, CLI (<code>top</code>, <code>snapshot</code>, <code>record</code>, <code>replay</code>), relatórios das abas.</td><td>borda</td></tr>
         </tbody>
       </table>
     </div>
@@ -508,63 +500,50 @@ Depends On : gcc-libs</pre>
 ┌──────────────────┐   ┌──────────────────┐   ┌──────────────────┐
 │ read /proc/*/stat│──▶│ delta(prev, curr)│──▶│ render(Snapshot) │
 │ read cgroup, PSI │   │ sort · filter    │   │ keys → Command   │
-│ systemctl · alpm │   │ Result&lt;_, Err&gt;   │◀──│ confirm · signal │
+│ systemctl · alpm │   │ expected&lt;_, Err&gt; │◀──│ confirm · signal │
 └──────────────────┘   └──────────────────┘   └──────────────────┘
         ▲                                              │
         └────────── Command::Pause / Signal ◀──────────┘</pre>
         <p class="sub" style="margin-top:28px">Performance</p>
         <ul style="color:var(--grey);font-size:15px;padding-left:18px;margin:0">
           <li>CPU% por delta de ticks entre amostras, nunca por valor acumulado.</li>
-          <li><code>Vec::with_capacity</code> com o número de processos do ciclo anterior.</li>
+          <li><code>reserve</code> com o número de processos do ciclo anterior.</li>
           <li>Leitura de <code>/proc</code> com buffer único reutilizado.</li>
           <li>Renderização só do que mudou (diff de células).</li>
           <li>PID reutilizado detectado (contador que volta) e tratado como erro de amostra.</li>
         </ul>
       </div>
       <div>
-        <p class="sub">borbatop-core — trecho <span class="verified">● fmt · clippy -D warnings · test · doc</span></p>
+        <p class="sub">borba_core — trecho <span class="verified">● clang-format · clang-tidy · test</span></p>
 <pre class="code">/// CPU usage of one process over the sampling window.
 ///
-/// # Arguments
-///
-/// * `window` - cumulative ticks at the previous and at the current sample
-/// * `elapsed` - wall-clock ticks between both samples, as seen by one core
-///
-/// # Errors
-///
-/// * [`SampleError::NoTimeElapsed`] when `elapsed` is zero.
-/// * [`SampleError::CounterWentBackwards`] when the counter decreased.
-/// * [`SampleError::Overflow`] when the scaled delta exceeds `u64::MAX`.
-///
-/// # Examples
-///
-/// ```
-/// use borbatop_core::{cpu_permille, CpuTicks, ElapsedTicks, Permille, SamplePair};
-///
-/// let window = SamplePair::new(CpuTicks(100), CpuTicks(150));
-/// let usage = cpu_permille(window, ElapsedTicks(100));
-/// assert_eq!(usage, Ok(Permille::new(500))); // 50 ticks of CPU in 100 ticks of wall time
-/// ```
-pub fn cpu_permille(
-    window: SamplePair&lt;CpuTicks&gt;,
-    elapsed: ElapsedTicks,
-) -&gt; Result&lt;Permille, SampleError&gt; {
-    let ElapsedTicks(elapsed_ticks) = elapsed;
-    if elapsed_ticks == 0 {
-        return Err(SampleError::NoTimeElapsed);
+/// @param window cumulative ticks at the previous and at the current sample
+/// @param elapsed wall-clock ticks between both samples, as seen by one core
+/// @return the usage, or `NoTimeElapsed` when `elapsed` is zero, `CounterWentBackwards` when
+///         the counter decreased (a reused PID), `Overflow` when the scaled delta exceeds 64 bits
+[[nodiscard]] std::expected&lt;Permille, SampleError&gt;
+cpu_permille(SamplePair&lt;CpuTicks&gt; window, ElapsedTicks elapsed) noexcept;
+
+// cpu.cpp
+constexpr std::uint64_t PERMILLE_SCALE = 1'000;
+
+std::expected&lt;Permille, SampleError&gt; share_of(std::uint64_t delta, std::uint64_t window) noexcept {
+    const std::optional&lt;std::uint64_t&gt; scaled = checked_mul(delta, PERMILLE_SCALE);
+    if (!scaled.has_value()) {
+        return std::unexpected(SampleError::Overflow);
     }
+    return Permille(*scaled / window);
+}
 
-    let CpuTicks(previous) = window.previous();
-    let CpuTicks(current) = window.current();
-    let delta = current
-        .checked_sub(previous)
-        .ok_or(SampleError::CounterWentBackwards)?;
-
-    delta
-        .checked_mul(PERMILLE_SCALE)
-        .and_then(|scaled| scaled.checked_div(elapsed_ticks))
-        .map(Permille)
-        .ok_or(SampleError::Overflow)
+std::expected&lt;Permille, SampleError&gt;
+cpu_permille(SamplePair&lt;CpuTicks&gt; window, ElapsedTicks elapsed) noexcept {
+    if (elapsed.get() == 0) {
+        return std::unexpected(SampleError::NoTimeElapsed);
+    }
+    if (window.current().get() &lt; window.previous().get()) {
+        return std::unexpected(SampleError::CounterWentBackwards);
+    }
+    return share_of(window.current().get() - window.previous().get(), elapsed.get());
 }</pre>
       </div>
     </div>
@@ -575,18 +554,19 @@ pub fn cpu_permille(
   <div class="wrap">
     <div class="label">05 · Decisões</div>
     <h2>O que já está fechado.</h2>
-    <p class="lede">Alinhadas em 21/11/2026. Qualquer dependência nova fora desta lista continua exigindo confirmação antes de entrar.</p>
+    <p class="lede">Alinhadas em 21/11/2026 e revistas na migração para C++23 (v4). Qualquer dependência nova fora desta lista continua exigindo confirmação antes de entrar.</p>
     <div class="tablewrap">
       <table>
         <thead><tr><th>Decisão</th><th>Opções</th><th>Situação</th></tr></thead>
         <tbody>
-          <tr><td>Biblioteca de TUI</td><td><code>ratatui</code> + <code>crossterm</code> · ANSI escrito à mão</td><td><strong>Decidido: ratatui.</strong> Em uso; o crossterm vem junto, reexportado.</td></tr>
-          <tr><td>Concorrência</td><td>threads + canal da <code>std</code> · runtime async (<code>tokio</code>)</td><td><strong>Decidido: threads + canal.</strong> Leitura de <code>/proc</code> é bloqueante e rápida.</td></tr>
+          <tr><td>Linguagem</td><td>Rust · Haskell · C++23</td><td><strong>Decidido: C++23 (GCC 16).</strong> Migração completa na v4; a v3 em Rust continua na tag <code>v3</code>.</td></tr>
+          <tr><td>Biblioteca de TUI</td><td>FTXUI · ncurses · ANSI escrito à mão</td><td><strong>Decidido: FTXUI, só como backend de terminal.</strong> A tela é desenhada por um <code>Canvas</code> próprio, testável como texto.</td></tr>
+          <tr><td>Concorrência</td><td>threads + fila da <code>std</code> · runtime async</td><td><strong>Decidido: threads + fila.</strong> Leitura de <code>/proc</code> é bloqueante e rápida.</td></tr>
           <tr><td>systemd</td><td><code>zbus</code> (D-Bus) · chamar <code>systemctl</code></td><td><strong>Decidido: <code>systemctl</code>.</strong> Sem dependência nova; custo: um processo filho por consulta e parsing de texto.</td></tr>
-          <tr><td>pacman</td><td>crate <code>alpm</code> (libalpm) · ler <code>/var/lib/pacman/local</code> à mão</td><td><strong>Decidido: leitura à mão.</strong> Sem linkar <code>libalpm</code>; índice de pacotes carrega em cerca de 22 ms.</td></tr>
-          <tr><td>Nome do binário</td><td><code>borbatop</code> · outro</td><td><strong>Decidido: borbatop.</strong> Evita colisão com <code>btop</code> e <code>bottom</code> (<code>btm</code>).</td></tr>
+          <tr><td>pacman</td><td><code>libalpm</code> · ler <code>/var/lib/pacman/local</code> à mão</td><td><strong>Decidido: leitura à mão.</strong> Sem linkar <code>libalpm</code>; índice de pacotes carrega em cerca de 22 ms.</td></tr>
+          <tr><td>Nome do projeto e do binário</td><td><code>borba-terminal</code> · outros</td><td><strong>Decidido: projeto <code>borba-terminal</code>, executável <code>terminal</code> com subcomandos.</strong> O nome do executável é genérico e pode colidir com outro programa no <code>PATH</code>.</td></tr>
           <tr><td>Escopo da v1</td><td>Processos · + serviços · + pacman</td><td><strong>Decidido: processos + serviços.</strong> Pacman, rede e disco entraram junto; depois vieram conexões, boot, logs, GPU, containers, ações e replay.</td></tr>
-          <tr><td>JSON</td><td><code>serde_json</code> · escritor e leitor próprios</td><td><strong>Decidido: próprios, no núcleo.</strong> Só inteiros, decimais de até duas casas, texto, listas e objetos; o resto é recusado, não arredondado.</td></tr>
+          <tr><td>JSON</td><td>biblioteca de JSON · escritor e leitor próprios</td><td><strong>Decidido: próprios, no núcleo.</strong> Só inteiros, decimais de até duas casas, texto, listas e objetos; o resto é recusado, não arredondado.</td></tr>
           <tr><td>Renice e afinidade</td><td>por processo · por thread</td><td><strong>Decidido: por thread.</strong> No Linux a prioridade é da thread; a hora de início é conferida logo antes (não existe forma com <code>pidfd</code>).</td></tr>
           <tr><td>Atualizar pacotes</td><td>por pacote · tudo de uma vez</td><td><strong>Decidido: repositórios sempre inteiros (<code>-Syu</code>), AUR por pacote.</strong> Atualizar um pacote isolado deixa o Arch parcialmente atualizado, o que ele não suporta. O comando roda no terminal real.</td></tr>
           <tr><td>Gravação</td><td>formato binário · JSON Lines</td><td><strong>Decidido: JSON Lines.</strong> Legível com <code>jq</code>, arquivo 0600, sem sobrescrever.</td></tr>
@@ -600,9 +580,9 @@ pub fn cpu_permille(
 
 <footer>
   <div class="wrap">
-    <span class="proj">Borba Top · v3</span>
+    <span class="proj">Borba Terminal · v4</span>
     <span><i>●</i> preview com dados sintéticos</span>
-    <span>Arch Linux · Rust edição 2024</span>
+    <span>Arch Linux · C++23</span>
   </div>
 </footer>
 
@@ -696,9 +676,9 @@ function spark(values, maxValue = 100) {
 (function initHeroTyping() {
   const target = document.getElementById("hero-typed");
   const lines = [
-    "$ paru -S borbatop-git        # proposto: o pacote ainda não existe",
-    "$ borbatop",
-    "BORBA. borbatop 3.0.0 · cpu 41% · mem 12.1/32.0 GiB · 2 units failed",
+    "$ paru -S borba-terminal-git        # proposto: o pacote ainda não existe",
+    "$ terminal",
+    "BORBA. borba-terminal 4.0.0 · cpu 41% · mem 12.1/32.0 GiB · 2 units failed",
   ];
   if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
     target.textContent = lines.join("\n");
@@ -746,9 +726,9 @@ const SEED = [
   [3310, "borba", "R", 18.6, 1624, 92, "app-firefox-3310.scope", "firefox", "firefox"],
   [3402, "borba", "S", 4.2, 812, 31, "app-firefox-3310.scope", "firefox", "firefox -contentproc"],
   [4120, "borba", "S", 6.8, 1210, 44, "app-code-4120.scope", "code", "code --ozone-platform=wayland"],
-  [4388, "borba", "S", 9.7, 2140, 21, "app-code-4120.scope", "rust-analyzer", "rust-analyzer"],
-  [5101, "borba", "S", 1.1, 64, 2, "app-kitty-2051.scope", "rustup", "cargo build --release"],
-  [5120, "borba", "R", 64.2, 980, 12, "app-kitty-2051.scope", "rustup", "rustc --crate-name borbatop_core"],
+  [4388, "borba", "S", 9.7, 2140, 21, "app-code-4120.scope", "clangd", "clangd"],
+  [5101, "borba", "S", 1.1, 64, 2, "app-kitty-2051.scope", "cmake", "cmake --build build/release"],
+  [5120, "borba", "R", 64.2, 980, 12, "app-kitty-2051.scope", "c++", "c++ -std=c++23 -c cpu.cpp"],
   [5230, "root", "D", 2.4, 31, 1, "session-2.scope", "pacman", "pacman -Syu"],
   [6001, "borba", "Z", 0.0, 0, 1, "app-kitty-2051.scope", "—", "[sh] <defunct>"],
 ];
@@ -1027,7 +1007,7 @@ function ioHtml() {
 const SOCKETS = [
   ["tcp", "LISTEN", "127.0.0.1:631", "0.0.0.0:0", "—"],
   ["tcp", "LISTEN", "127.0.0.1:6463", "0.0.0.0:0", "4120 code"],
-  ["tcp", "LISTEN", "127.0.0.1:8080", "0.0.0.0:0", "5101 cargo"],
+  ["tcp", "LISTEN", "127.0.0.1:8080", "0.0.0.0:0", "5101 cmake"],
   ["tcp", "LISTEN", "[::1]:41509", "[::]:0", "4120 code +1"],
   ["tcp", "ESTAB", "192.168.1.8:50000", "203.0.113.7:443", "3310 firefox"],
   ["tcp", "ESTAB", "192.168.1.8:50412", "198.51.100.20:443", "3402 firefox"],
@@ -1118,7 +1098,7 @@ function detailText(proc) {
       : `Descriptors  ${NOT_READABLE}`,
   ];
   if (own) {
-    lines.push("", "Open files", "     0  /dev/null", "     1  /dev/pts/3", "     2  /dev/pts/3", `     3  /home/borba/Documents/borbatop/target/debug/${name}.d`);
+    lines.push("", "Open files", "     0  /dev/null", "     1  /dev/pts/3", "     2  /dev/pts/3", `     3  /home/borba/Documents/borbatop/build/debug/${name}.d`);
     if (sockets > 0) lines.push("", "Sockets", "  tcp    ESTAB        192.168.1.8:50000 → 203.0.113.7:443");
   }
   lines.push("", "Limits (soft / hard)", "  Max open files       1024 / 524288 files", "  Max processes        62318 / 62318 processes", "  Max locked memory    8388608 / 8388608 bytes");
@@ -1237,7 +1217,7 @@ function render() {
   const stamp = new Date().toLocaleTimeString("pt-BR", { hour12: false });
   const replayTag = replay ? ` · <span class="replay">${state.paused ? "⏸" : "▶"} replay ${replay.index + 1}/${replay.frames.length}</span>` : "";
   screenEl.innerHTML = `
-    <div class="tbar"><span><b>BORBA<span class="dot">.</span></b><span class="name">borbatop 3.0.0</span></span><span class="alert">${alertBanner()}</span><span>arch · linux 7.2.11-arch1-1 · ${stamp}${replayTag}</span></div>
+    <div class="tbar"><span><b>BORBA<span class="dot">.</span></b><span class="name">borba-terminal 4.0.0</span></span><span class="alert">${alertBanner()}</span><span>arch · linux 7.2.11-arch1-1 · ${stamp}${replayTag}</span></div>
     ${topHtml()}${tabsHtml()}${body}${statusHtml()}${dialogHtml()}${detailHtml()}`;
 }
 
@@ -1271,7 +1251,7 @@ function sortBy(key) {
 
 const SLUGS = ["processes", "services", "pacman", "network-disk", "connections", "boot", "logs", "gpu", "containers"];
 function exportTab() {
-  setMsg(`exported to ./borbatop-${SLUGS[state.tab]}-20261121-210704.json (0600, sem linhas de comando)`);
+  setMsg(`exported to ./borba-terminal-${SLUGS[state.tab]}-20261121-210704.json (0600, sem linhas de comando)`);
 }
 
 function sendSignal(pid, signal) {

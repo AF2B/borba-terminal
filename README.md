@@ -1,10 +1,10 @@
-# borbatop
+# borba-terminal
 
-A native Linux task manager for the terminal, made for Arch and Arch-based distributions.
+A native Linux terminal toolbox, made for Arch and Arch-based distributions: processes, services, packages and containers on one screen. The executable is `terminal`.
 
 Website: <https://af2b.github.io/borbatop/>
 
-One screen for processes, systemd services, pacman, sockets, boot time, the system journal, GPUs and containers. It reads `/proc`, `/sys` and cgroup v2 directly: no daemon, no GUI, no async runtime. One Rust binary.
+One screen for processes, systemd services, pacman, sockets, boot time, the system journal, GPUs and containers. It reads `/proc`, `/sys` and cgroup v2 directly: no daemon, no GUI. One C++23 binary.
 
 ## What it shows
 
@@ -46,60 +46,63 @@ The top of the screen always shows per-core CPU, memory, swap, pressure stall (P
 | Alerts | Header lists readings over their threshold on any tab | `[alerts]` in `config.toml` |
 | Mouse | Click tabs, column titles and rows; wheel moves the selection | on by default, `--no-mouse` |
 | Export | Save the tab being shown as JSON | `e` |
-| Snapshot | One sample as JSON on standard output | `borbatop snapshot` |
-| Record and replay | Save samples to a file and play them back, paused or stepped | `borbatop record`, `borbatop replay` |
+| Snapshot | One sample as JSON on standard output | `terminal snapshot` |
+| Record and replay | Save samples to a file and play them back, paused or stepped | `terminal record`, `terminal replay` |
 | Pause | Freeze the screen | `Space` |
 | Themes | Borba truecolor palette or the terminal's 16 colors | `--theme`, `theme` in `config.toml` |
-| Completions and manual | Shell completions and a man page | `borbatop completions`, `borbatop man` |
+| Completions and manual | Shell completions and a man page | `terminal completions`, `terminal man` |
 
 ## Install
 
-From source (Rust stable):
+From source (GCC 16 or newer, CMake 3.28 or newer, Ninja):
 
 ```bash
-cargo install --path crates/borbatop
+make install            # builds the release preset and installs `terminal` under ~/.local/bin
+make install PREFIX=/usr/local
 ```
 
-Arch packaging drafts live in `packaging/arch` (release) and `packaging/arch/borbatop-git` (development version). Both were built and inspected locally with `makepkg`; they are not published to the AUR yet.
+FTXUI, CLI11 and toml++ are used from the system when installed and fetched at a pinned tag otherwise.
+
+Arch packaging drafts live in `packaging/arch` (release) and `packaging/arch/borba-terminal-git` (development version). They are not published to the AUR yet and have not been built with `makepkg` since the move to C++.
 
 ## Use
 
 ```bash
-borbatop                      # open the screen
-borbatop --tree               # start with processes as a tree
-borbatop --interval-ms 500    # sample twice per second
-borbatop --theme ansi         # use the terminal's own 16 colors
-borbatop --no-mouse           # leave the mouse to the terminal
-borbatop completions zsh      # print a completion script (bash, zsh, fish, ...)
-borbatop man > borbatop.1     # print the manual page
+terminal                      # open the screen (same as `terminal top`)
+terminal --tree               # start with processes as a tree
+terminal --interval-ms 500    # sample twice per second
+terminal --theme ansi         # use the terminal's own 16 colors
+terminal --no-mouse           # leave the mouse to the terminal
+terminal completions zsh      # print a completion script (bash, zsh, fish)
+terminal man > terminal.1     # print the manual page
 ```
 
 For scripts and later analysis:
 
 ```bash
-borbatop snapshot                         # one sample as JSON on standard output
-borbatop snapshot --with-commands         # ... including full command lines
-borbatop record trace.jsonl -n 120        # 120 samples to a new file (JSON Lines)
-borbatop replay trace.jsonl               # look at it on screen; Space pauses, ←/→ step
+terminal snapshot                         # one sample as JSON on standard output
+terminal snapshot --with-commands         # ... including full command lines
+terminal record trace.jsonl -n 120        # 120 samples to a new file (JSON Lines)
+terminal replay trace.jsonl               # look at it on screen; Space pauses, ←/→ step
 ```
 
 ### Commands
 
 | Command | What it does |
 |---|---|
-| `borbatop` | Open the screen on the live machine |
-| `borbatop snapshot [--with-commands]` | Take one sample, print it as JSON and exit |
-| `borbatop record <FILE> [-n <SAMPLES>] [--with-commands]` | Record samples (default 60, one per interval) to a new JSON Lines file |
-| `borbatop replay <FILE>` | Open the screen over a recording |
-| `borbatop completions <SHELL>` | Print a completion script (`bash`, `zsh`, `fish`, ...) |
-| `borbatop man` | Print the manual page |
-| `borbatop help [COMMAND]` | Show help |
+| `terminal [top]` | Open the screen on the live machine |
+| `terminal snapshot [--with-commands]` | Take one sample, print it as JSON and exit |
+| `terminal record <FILE> [-n <SAMPLES>] [--with-commands]` | Record samples (default 60, one per interval) to a new JSON Lines file |
+| `terminal replay <FILE>` | Open the screen over a recording |
+| `terminal completions <SHELL>` | Print a completion script (`bash`, `zsh`, `fish`) |
+| `terminal man` | Print the manual page |
+| `terminal --help`, `terminal <COMMAND> --help` | Show help |
 
 ### Options
 
 | Option | Meaning | Default |
 |---|---|---|
-| `--config <PATH>` | Configuration file | `$XDG_CONFIG_HOME/borbatop/config.toml` |
+| `--config <PATH>` | Configuration file | `$XDG_CONFIG_HOME/borba-terminal/config.toml` |
 | `-i`, `--interval-ms <MS>` | Time between samples, 200 to 10000 | 1000 |
 | `--theme <borba\|ansi>` | Palette | `borba` |
 | `-t`, `--tree` | Start with processes as a tree | off |
@@ -142,11 +145,11 @@ Typical use: give a heavy job (a build, a backup) `nice 10` or more so the rest 
 
 ### Exporting
 
-`e` writes the tab you are looking at to `borbatop-<tab>-<YYYYMMDD-HHMMSS>.json` (UTC) in the directory where borbatop was started, keeping the filter and order you see. Command lines are never written. The file is readable by its owner only, and an existing file is never overwritten. For scripts, `borbatop snapshot` prints a whole sample instead.
+`e` writes the tab you are looking at to `borba-terminal-<tab>-<YYYYMMDD-HHMMSS>.json` (UTC) in the directory where `terminal` was started, keeping the filter and order you see. Command lines are never written. The file is readable by its owner only, and an existing file is never overwritten. For scripts, `terminal snapshot` prints a whole sample instead.
 
 ### Updating packages
 
-`u` on the Pacman tab lists what can be updated: the official repositories as **one** full upgrade (`sudo pacman -Syu`, never one package at a time, because a single-package upgrade leaves Arch half-upgraded), and for each installed AUR helper (`yay`, `paru`) either everything or a package choice. The command then runs on your real terminal, so `sudo` asks for the password there and borbatop never sees it; when it ends, press Enter to come back and the report refreshes.
+`u` on the Pacman tab lists what can be updated: the official repositories as **one** full upgrade (`sudo pacman -Syu`, never one package at a time, because a single-package upgrade leaves Arch half-upgraded), and for each installed AUR helper (`yay`, `paru`) either everything or a package choice. The command then runs on your real terminal, so `sudo` asks for the password there and `terminal` never sees it; when it ends, press Enter to come back and the report refreshes.
 
 ### Update Doctor
 
@@ -158,7 +161,7 @@ The news comes from `archlinux.org` through `curl` (10-second limit); offline, t
 
 ### Configuration
 
-`~/.config/borbatop/config.toml` (or `$XDG_CONFIG_HOME/borbatop/config.toml`); see `packaging/config.example.toml`. Every key is optional, unknown keys are rejected, and command-line flags win over the file. The `[alerts]` table sets the level at which each reading raises an alert.
+`~/.config/borba-terminal/config.toml` (or `$XDG_CONFIG_HOME/borba-terminal/config.toml`); see `packaging/config.example.toml`. Every key is optional, unknown keys are rejected, and command-line flags win over the file. The `[alerts]` table sets the level at which each reading raises an alert.
 
 | Key | Meaning | Default |
 |---|---|---|
@@ -183,23 +186,26 @@ The news comes from `archlinux.org` through `curl` (10-second limit); offline, t
 
 ## Privacy and safety
 
-- Command lines can hold secrets. They are shown on screen only, and hidden from `Debug` output so they cannot leak into logs.
+- Command lines can hold secrets. They are shown on screen only, and every printable form meant for logs (`redacted()`) leaves them out.
 - Text that comes from other processes, the journal or the filesystem is stripped of control characters before drawing, so it cannot inject terminal escape sequences.
 - A signal is sent only to the process you picked: the target is pinned with a pidfd and its start time is checked, so a reused PID is never hit. Renice and CPU affinity check the start time right before the change (the kernel offers no pidfd form of those calls).
 - `snapshot` and `record` leave command lines out unless `--with-commands` is given. A recording is created readable by its owner only, and an existing file is never overwritten.
 - While replaying a recording, actions that would change the machine are refused. Tabs that read the machine on demand (Pacman, Connections, Boot, Logs, GPU, Containers) show the current machine, not the recording.
-- The details of a process (open files, sockets) and the journal are shown on screen only, and hidden from `Debug` output.
+- The details of a process (open files, sockets) and the journal are shown on screen only, and kept out of every printable form meant for logs.
 - Container names and package names are validated before any command is built, and commands are run without a shell. Container actions and updates are refused while replaying a recording.
 
 ## Development
 
+`make` lists every target. The ones used day to day:
+
 ```bash
-cargo fmt --check
-cargo clippy --workspace --all-targets --all-features -- -D warnings
-cargo test --workspace
-RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps
-cargo bench -p borbatop-core            # parsers
-cargo bench -p borbatop-sources         # full machine read
+make build               # configure and build (PRESET=release by default)
+make test                # unit tests
+make check               # clang-format, clang-tidy (warnings are errors), build, tests
+make format              # rewrite the sources in the project style
+make bench               # parser benchmarks
+make test PRESET=asan    # address and undefined-behavior sanitizers
+make test PRESET=tsan    # thread sanitizer
 ```
 
 Architecture notes for contributors are in [CONTEXT.md](CONTEXT.md).
