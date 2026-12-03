@@ -5,26 +5,13 @@
 
 #include <cstdint>
 
+#include "borba/core/strong.hpp"
+
 namespace borba::core {
 
-/// A number of memory pages, as the kernel reports them.
-class Pages {
-public:
-    /// Wraps a raw page count.
-    ///
-    /// @param count number of pages
-    constexpr explicit Pages(std::uint64_t count) noexcept
-        : count_(count) {}
+struct PagesTag;
 
-    /// The raw page count.
-    [[nodiscard]] constexpr std::uint64_t get() const noexcept {
-        return count_;
-    }
-
-    [[nodiscard]] constexpr auto operator<=>(const Pages&) const noexcept = default;
-
-private:
-    std::uint64_t count_;
-};
+/// A number of memory pages; the page size is a property of the machine, not of the type.
+using Pages = Strong<PagesTag, std::uint64_t>;
 
 } // namespace borba::core
