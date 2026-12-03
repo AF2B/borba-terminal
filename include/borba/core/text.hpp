@@ -5,12 +5,17 @@
 
 #include <charconv>
 #include <cstddef>
+#include <cstdint>
+#include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
 
 namespace borba::core {
+
+/// Radix of ordinary decimal numbers.
+inline constexpr int DECIMAL_RADIX = 10;
 
 /// Two halves of a text split around a separator.
 using SplitPair = std::pair<std::string_view, std::string_view>;
@@ -73,12 +78,15 @@ strip_suffix(std::string_view text, std::string_view suffix) noexcept;
 ///
 /// @tparam Number integral target type
 /// @param text the text to parse
+/// @param base the radix, 10 unless the text is hexadecimal or octal
 /// @return the number, or `std::nullopt` when the text is empty, malformed or out of range
 template <typename Number>
-[[nodiscard]] std::optional<Number> parse_number(std::string_view text) noexcept {
+[[nodiscard]] std::optional<Number>
+parse_number(std::string_view text, int base = DECIMAL_RADIX) noexcept {
     Number value{};
-    const char* const end = text.data() + text.size();
-    const auto result = std::from_chars(text.data(), end, value);
+    const char* const begin = std::to_address(text.begin());
+    const char* const end = std::to_address(text.end());
+    const auto result = std::from_chars(begin, end, value, base);
     if (text.empty() || result.ec != std::errc{} || result.ptr != end) {
         return std::nullopt;
     }
@@ -121,6 +129,27 @@ public:
 private:
     std::string_view rest_;
 };
+
+/// A code point read from UTF-8 text, and how many bytes it took.
+struct DecodedChar {
+    char32_t code_point;
+    std::size_t length;
+
+    [[nodiscard]] constexpr bool operator==(const DecodedChar&) const noexcept = default;
+};
+
+/// Reads the UTF-8 character that starts at `position`.
+///
+/// @param text the text to read
+/// @param position byte offset of the first byte of the character
+/// @return the character; an invalid or truncated sequence reads as U+FFFD, one byte long
+[[nodiscard]] DecodedChar decode_utf8(std::string_view text, std::size_t position) noexcept;
+
+/// Appends a code point to `text`, encoded as UTF-8.
+///
+/// @param text where the bytes go
+/// @param code_point the character; values above U+10FFFF are written as U+FFFD
+void append_utf8(std::string& text, char32_t code_point);
 
 /// Number of characters when `text` is read as UTF-8 (one per code point).
 [[nodiscard]] std::size_t display_width(std::string_view text) noexcept;

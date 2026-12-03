@@ -1,3 +1,10 @@
+# Deliberately off:
+#  - cppcoreguidelines-pro-bounds-*-access: bounds are enforced at run time by
+#    _GLIBCXX_ASSERTIONS (see cmake/warnings.cmake) and at compile time for std::array constants.
+#  - misc-no-recursion: the JSON reader is recursive descent with a depth limit of 32.
+#  - modernize-use-designated-initializers: two-field aggregates read fine positionally.
+#  - readability-trivial-switch: a one-case switch keeps the match exhaustive if a case is added.
+#  - readability-trailing-comma: clang-format decides how lists wrap.
 Checks: >
   -*,
   bugprone-*,
@@ -8,6 +15,7 @@ Checks: >
   cppcoreguidelines-*,
   -cppcoreguidelines-avoid-magic-numbers,
   -cppcoreguidelines-pro-bounds-constant-array-index,
+  -cppcoreguidelines-pro-bounds-avoid-unchecked-container-access,
   misc-*,
   -misc-include-cleaner,
   -misc-non-private-member-variables-in-classes,
@@ -18,7 +26,11 @@ Checks: >
   -portability-avoid-pragma-once,
   readability-*,
   -readability-identifier-length,
-  -readability-function-cognitive-complexity
+  -readability-function-cognitive-complexity,
+  -modernize-use-designated-initializers,
+  -misc-no-recursion,
+  -readability-trivial-switch,
+  -readability-trailing-comma
 WarningsAsErrors: '*'
 HeaderFilterRegex: '.*/include/borba/.*'
 CheckOptions:

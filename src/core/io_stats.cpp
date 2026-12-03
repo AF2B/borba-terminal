@@ -27,12 +27,6 @@ constexpr std::size_t OCTAL_ESCAPE_DIGITS = 3;
 constexpr unsigned OCTAL_RADIX = 8;
 constexpr std::string_view BLOCK_DEVICE_PREFIX = "/dev/";
 constexpr std::string_view SQUASHFS = "squashfs";
-constexpr unsigned UTF8_TWO_BYTE_LIMIT = 0x800;
-constexpr unsigned ASCII_LIMIT = 0x80;
-constexpr unsigned UTF8_TWO_BYTE_LEAD = 0xC0;
-constexpr unsigned UTF8_CONTINUATION = 0x80;
-constexpr unsigned UTF8_SIX_BITS = 6;
-constexpr unsigned UTF8_SIX_BITS_MASK = 0x3F;
 
 __extension__ using Wide = unsigned __int128;
 
@@ -75,22 +69,13 @@ std::size_t count_lines(std::string_view text) {
     return count;
 }
 
-void append_code_point(std::string& text, unsigned code_point) {
-    if (code_point < ASCII_LIMIT) {
-        text += static_cast<char>(code_point);
-    } else if (code_point < UTF8_TWO_BYTE_LIMIT) {
-        text += static_cast<char>(UTF8_TWO_BYTE_LEAD | (code_point >> UTF8_SIX_BITS));
-        text += static_cast<char>(UTF8_CONTINUATION | (code_point & UTF8_SIX_BITS_MASK));
-    }
-}
-
 std::optional<unsigned> octal_value(std::string_view digits) {
     unsigned value = 0;
     for (const char digit : digits) {
         if (digit < '0' || digit >= static_cast<char>('0' + OCTAL_RADIX)) {
             return std::nullopt;
         }
-        value = value * OCTAL_RADIX + static_cast<unsigned>(digit - '0');
+        value = (value * OCTAL_RADIX) + static_cast<unsigned>(digit - '0');
     }
     return value;
 }
@@ -111,7 +96,7 @@ std::string unescape_mount(std::string_view raw) {
         const auto escaped =
             digits.size() == OCTAL_ESCAPE_DIGITS ? octal_value(digits) : std::nullopt;
         if (escaped.has_value()) {
-            append_code_point(decoded, *escaped);
+            append_utf8(decoded, *escaped);
             position += 1 + OCTAL_ESCAPE_DIGITS;
         } else {
             decoded += character;

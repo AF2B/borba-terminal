@@ -206,9 +206,12 @@ std::expected<Pressure, ProcTextError> parse_pressure(std::string_view text) noe
 std::int32_t MilliCelsius::rounded_degrees() const noexcept {
     constexpr std::int32_t MAX = std::numeric_limits<std::int32_t>::max();
     constexpr std::int32_t MIN = std::numeric_limits<std::int32_t>::min();
-    const std::int32_t adjusted = raw_ >= 0 ? (raw_ > MAX - HALF_DEGREE ? MAX : raw_ + HALF_DEGREE)
-                                            : (raw_ < MIN + HALF_DEGREE ? MIN : raw_ - HALF_DEGREE);
-    return adjusted / MILLIDEGREES_PER_DEGREE;
+    if (raw_ >= 0) {
+        const std::int32_t up = raw_ > MAX - HALF_DEGREE ? MAX : raw_ + HALF_DEGREE;
+        return up / MILLIDEGREES_PER_DEGREE;
+    }
+    const std::int32_t down = raw_ < MIN + HALF_DEGREE ? MIN : raw_ - HALF_DEGREE;
+    return down / MILLIDEGREES_PER_DEGREE;
 }
 
 std::string format_millicelsius(MilliCelsius temperature) {

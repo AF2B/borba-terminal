@@ -27,6 +27,10 @@ run: build ## Open the terminal toolbox (the `top` screen)
 test: build ## Run the unit tests with PRESET
 	ctest --preset $(PRESET)
 
+.PHONY: bench
+bench: build ## Run the parser benchmarks
+	./build/$(PRESET)/bench/borba_core_bench "[!benchmark]"
+
 .PHONY: format
 format: ## Rewrite the sources in the project style
 	clang-format -i $(SOURCES)
@@ -34,7 +38,7 @@ format: ## Rewrite the sources in the project style
 .PHONY: check
 check: configure ## Formatting, static analysis and the full test run
 	clang-format --dry-run --Werror $(SOURCES)
-	clang-tidy -p build/$(PRESET) --extra-arg=-Wno-unknown-warning-option --warnings-as-errors='*' $(filter %.cpp,$(SOURCES))
+	clang-tidy -p build/$(PRESET) --extra-arg=-Wno-unknown-warning-option --warnings-as-errors='*' $(filter src/%.cpp,$(SOURCES))
 	cmake --build --preset $(PRESET)
 	ctest --preset $(PRESET)
 

@@ -93,10 +93,10 @@ std::optional<std::uint64_t> days_from_civil(const CivilDateTime& moment) noexce
         return std::nullopt;
     }
     const std::uint64_t day_of_year =
-        (*scaled + MONTH_STEP_OFFSET) / MONTH_STEP_DENOMINATOR + (moment.day - 1);
-    const std::uint64_t day_of_era = year_of_era * DAYS_PER_YEAR +
-                                     year_of_era / YEARS_PER_LEAP_CYCLE -
-                                     year_of_era / YEARS_PER_CENTURY + day_of_year;
+        ((*scaled + MONTH_STEP_OFFSET) / MONTH_STEP_DENOMINATOR) + (moment.day - 1);
+    const std::uint64_t day_of_era = (year_of_era * DAYS_PER_YEAR) +
+                                     (year_of_era / YEARS_PER_LEAP_CYCLE) -
+                                     (year_of_era / YEARS_PER_CENTURY) + day_of_year;
     const auto era_days = checked_mul(era, DAYS_PER_ERA);
     if (!era_days.has_value()) {
         return std::nullopt;
@@ -171,7 +171,7 @@ std::optional<std::uint64_t> unix_from_civil(const CivilDateTime& moment) noexce
     }
     return checked_add(
         *day_seconds,
-        moment.hour * SECONDS_PER_HOUR + moment.minute * SECONDS_PER_MINUTE + moment.second);
+        (moment.hour * SECONDS_PER_HOUR) + (moment.minute * SECONDS_PER_MINUTE) + moment.second);
 }
 
 } // namespace borba::core

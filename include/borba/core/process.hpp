@@ -291,8 +291,10 @@ parse_process_stat(std::string_view line);
 template <> struct std::hash<borba::core::ProcessId> {
     [[nodiscard]] std::size_t operator()(const borba::core::ProcessId& id) const noexcept {
         constexpr std::size_t MIX = 0x9E3779B97F4A7C15ULL;
+        constexpr unsigned LEFT_SHIFT = 6;
+        constexpr unsigned RIGHT_SHIFT = 2;
         const std::size_t pid_hash = std::hash<borba::core::Pid>{}(id.pid());
         const std::size_t start_hash = std::hash<borba::core::StartTime>{}(id.start_time());
-        return pid_hash ^ (start_hash + MIX + (pid_hash << 6U) + (pid_hash >> 2U));
+        return pid_hash ^ (start_hash + MIX + (pid_hash << LEFT_SHIFT) + (pid_hash >> RIGHT_SHIFT));
     }
 };

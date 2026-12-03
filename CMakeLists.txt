@@ -25,6 +25,7 @@ add_subdirectory(src/app)
 
 if(BUILD_TESTING)
     add_subdirectory(tests)
+    add_subdirectory(bench)
 endif()
 
 install(TARGETS terminal RUNTIME DESTINATION bin)

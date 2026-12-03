@@ -1,0 +1,2 @@
+add_executable(borba_core_bench core_parsers.cpp)
+target_link_libraries(borba_core_bench PRIVATE borba_core borba_warnings Catch2::Catch2WithMain)
