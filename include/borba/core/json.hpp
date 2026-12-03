@@ -37,7 +37,7 @@ struct JsonError {
         TrailingData,  ///< text after the end of the value
     };
 
-    Kind kind;
+    Kind kind = Kind::UnexpectedEnd;
     char32_t found = U'\0';   ///< the character found, for `Unexpected`
     std::size_t position = 0; ///< byte offset in the text
 

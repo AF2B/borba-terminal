@@ -21,13 +21,16 @@
 
 namespace borba::tui {
 
+/// Samples kept for sparklines unless the configuration says otherwise.
+inline constexpr std::size_t DEFAULT_HISTORY_LEN = 60;
+
 /// How the screen starts out.
 struct UiConfig {
-    ThemeKind theme = ThemeKind::Borba; ///< palette to draw with
-    bool tree = false;                  ///< start with processes shown as a tree
-    bool show_package = true;           ///< show the owning package column
-    std::size_t history_len = 60;       ///< number of samples kept for sparklines
-    AlertThresholds alerts;             ///< levels from which a reading raises an alert
+    ThemeKind theme = ThemeKind::Borba;            ///< palette to draw with
+    bool tree = false;                             ///< start with processes shown as a tree
+    bool show_package = true;                      ///< show the owning package column
+    std::size_t history_len = DEFAULT_HISTORY_LEN; ///< number of samples kept for sparklines
+    AlertThresholds alerts;                        ///< levels from which a reading raises an alert
 
     [[nodiscard]] bool operator==(const UiConfig&) const noexcept = default;
 };
@@ -124,12 +127,12 @@ public:
     /// Replaces the shown data, unless the display is paused.
     ///
     /// @param model the newest sample
-    void apply_model(Model model);
+    void apply_model(Model next);
 
     /// Shows `model` even while paused: stepping through a recording is deliberate.
     ///
     /// @param model the sample to show
-    void show_model(Model model);
+    void show_model(Model next);
 
     /// Marks the screen as replaying a recording and says where in it the shown sample sits.
     ///
@@ -163,7 +166,7 @@ public:
     ///
     /// @param tab the tab the report belongs to
     /// @param result the report, or why it could not be built
-    void set_report(Tab tab, Shown<Report> result);
+    void set_report(Tab target, Shown<Report> result);
 
     /// Stores the freshly listed containers, or why they could not be listed.
     ///
@@ -195,7 +198,7 @@ public:
     }
 
     /// Whether the report of `tab` is being built.
-    [[nodiscard]] bool is_report_loading(Tab tab) const;
+    [[nodiscard]] bool is_report_loading(Tab target) const;
 
     /// Whether the Pacman report is being rebuilt.
     [[nodiscard]] bool is_pacman_loading() const noexcept {
