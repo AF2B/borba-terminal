@@ -83,6 +83,13 @@ public:
         return copy;
     }
 
+    /// The same style with foreground and background swapped.
+    [[nodiscard]] constexpr Style reversed() const noexcept {
+        Style copy = *this;
+        copy.reversed_ = true;
+        return copy;
+    }
+
     /// The same style underlined.
     [[nodiscard]] constexpr Style underlined() const noexcept {
         Style copy = *this;
@@ -103,6 +110,7 @@ public:
         }
         copy.bold_ = copy.bold_ || other.bold_;
         copy.underlined_ = copy.underlined_ || other.underlined_;
+        copy.reversed_ = copy.reversed_ || other.reversed_;
         return copy;
     }
 
@@ -118,6 +126,9 @@ public:
     [[nodiscard]] constexpr bool is_underlined() const noexcept {
         return underlined_;
     }
+    [[nodiscard]] constexpr bool is_reversed() const noexcept {
+        return reversed_;
+    }
 
     [[nodiscard]] constexpr bool operator==(const Style&) const noexcept = default;
 
@@ -126,6 +137,7 @@ private:
     std::optional<Color> bg_;
     bool bold_ = false;
     bool underlined_ = false;
+    bool reversed_ = false;
 };
 
 /// A piece of text in one style.
@@ -317,7 +329,8 @@ public:
     ///
     /// @param area where the lines go
     /// @param lines what to draw
-    void draw_lines(Rect area, const std::vector<Line>& lines);
+    /// @param first_line how many lines to skip at the top (scrolling)
+    void draw_lines(Rect area, const std::vector<Line>& lines, std::size_t first_line = 0);
 
     /// The text of one row, without styles.
     ///

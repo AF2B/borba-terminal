@@ -1,0 +1,149 @@
+#include <string>
+
+#include <catch2/catch_test_macros.hpp>
+
+#include "borba/core/process.hpp"
+#include "borba/tui/app.hpp"
+#include "borba/tui/draw.hpp"
+
+namespace borba::tui {
+namespace {
+
+constexpr std::uint16_t WIDE = 130;
+constexpr std::uint16_t NARROW = 80;
+constexpr std::uint16_t TALL = 30;
+constexpr std::uint16_t TINY_WIDTH = 8;
+constexpr std::uint16_t TINY_HEIGHT = 3;
+constexpr std::uint16_t SPAN_OF_DOT = 5;
+
+ProcessRow row(std::uint32_t pid, std::uint64_t cpu, std::string_view text) {
+    const std::string stat =
+        std::to_string(pid) + " (x) S 0 1 1 0 -1 0 0 0 0 0 0 0 0 0 20 0 3 0 1 1 1 0";
+    const auto sample = core::parse_process_stat(stat);
+    REQUIRE(sample.has_value());
+    return ProcessRow{
+        .pid = sample->pid(),
+        .start_time = sample->id().start_time(),
+        .parent = sample->parent(),
+        .user = "borba",
+        .state = core::ProcessState::Sleeping,
+        .cpu = core::Permille(cpu),
+        .memory = core::Bytes(cpu * 10),
+        .nice = sample->nice(),
+        .threads = sample->threads(),
+        .unit = "app.scope",
+        .package = "pkg",
+        .command = std::string(text),
+    };
+}
+
+App busy_app() {
+    App app{UiConfig{}};
+    Model model = Model::empty(4);
+    model.processes = {
+        row(1, 10, "idle-thing"), row(2, 900, "busy-thing"), row(3, 50, "mid-thing")};
+    app.apply_model(std::move(model));
+    return app;
+}
+
+std::string render(const App& app, std::uint16_t width = WIDE, std::uint16_t height = TALL) {
+    Canvas canvas(width, height);
+    draw(canvas, app);
+    return canvas.to_text();
+}
+
+bool contains(const std::string& text, std::string_view needle) {
+    return text.find(needle) != std::string::npos;
+}
+
+TEST_CASE("draw: the logo sits top-left on every tab") {
+    App app = busy_app();
+    for (const Tab tab : ALL_TABS) {
+        app.tab = tab;
+        Canvas canvas(WIDE, TALL);
+        draw(canvas, app);
+        CHECK(canvas.row_text(0).starts_with("BORBA."));
+    }
+}
+
+TEST_CASE("draw: only the dot of the logo is Electric Blue") {
+    const App app = busy_app();
+    Canvas canvas(WIDE, TALL);
+    draw(canvas, app);
+    const Color accent = Theme::of(ThemeKind::Borba).accent;
+    CHECK(canvas.cell(SPAN_OF_DOT, 0).style.fg() == accent);
+    CHECK(canvas.cell(0, 0).style.fg() != accent);
+}
+
+TEST_CASE("draw: the busiest process is listed first") {
+    const App app = busy_app();
+    const std::string text = render(app);
+    const auto busy = text.find("busy-thing");
+    REQUIRE(busy != std::string::npos);
+    CHECK(busy < text.find("mid-thing"));
+    CHECK(busy < text.find("idle-thing"));
+    CHECK(contains(text, "3 PROCESSES"));
+}
+
+TEST_CASE("draw: narrow terminals drop the unit column") {
+    const App app = busy_app();
+    CHECK(contains(render(app, WIDE), "UNIT"));
+    CHECK_FALSE(contains(render(app, NARROW), "UNIT"));
+}
+
+TEST_CASE("draw: tiny terminals do not crash") {
+    const App app = busy_app();
+    CHECK_NOTHROW(render(app, TINY_WIDTH, TINY_HEIGHT));
+    CHECK_NOTHROW(render(app, 1, 1));
+}
+
+TEST_CASE("draw: tabs are recorded for clicks") {
+    const App app = busy_app();
+    (void)render(app);
+    CHECK(app.hits.tab_row == 7);
+    CHECK(app.hits.tabs.size() == ALL_TABS.size());
+}
+
+TEST_CASE("draw: the hints shrink but always keep quit") {
+    const App app = busy_app();
+    CHECK(contains(render(app, 30), "q quit"));
+    CHECK(contains(render(app, WIDE), "q quit"));
+}
+
+TEST_CASE("draw: a paused app says so") {
+    App app = busy_app();
+    (void)app.handle_key(Key::of(U' '));
+    CHECK(contains(render(app), "PAUSED"));
+}
+
+TEST_CASE("draw: the replay header shows the position") {
+    App app = busy_app();
+    app.set_replay(1, 5);
+    CHECK(contains(render(app), "replay 2/5"));
+}
+
+TEST_CASE("draw: unrequested reports ask for a refresh") {
+    App app = busy_app();
+    app.tab = Tab::Pacman;
+    CHECK(contains(render(app), "press R to build the report"));
+    app.tab = Tab::Containers;
+    CHECK(contains(render(app), "press R to list the containers"));
+}
+
+TEST_CASE("draw: filtering shows the prompt") {
+    App app = busy_app();
+    (void)app.handle_key(Key::of(U'/'));
+    (void)app.handle_key(Key::of(U'b'));
+    CHECK(contains(render(app), "/ b"));
+    CHECK(contains(render(app), "Enter apply"));
+}
+
+TEST_CASE("draw: the ansi theme renders the same text") {
+    App borba = busy_app();
+    App ansi = busy_app();
+    ansi.config.theme = ThemeKind::Ansi;
+    CHECK(render(borba) == render(ansi));
+}
+
+} // namespace
+} // namespace borba::tui

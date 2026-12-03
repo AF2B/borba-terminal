@@ -62,6 +62,7 @@ TEST_CASE("text: padding counts characters, not bytes") {
 
 TEST_CASE("text: lower-casing and replacing") {
     CHECK(to_lower_ascii("Manual Intervention") == "manual intervention");
+    CHECK(to_upper_ascii("Pending upgrades é") == "PENDING UPGRADES é");
     CHECK(replace_all("a b a", "a", "x") == "x b x");
     CHECK(replace_all("abc", "", "x") == "abc");
 }
