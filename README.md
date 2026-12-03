@@ -2,7 +2,7 @@
 
 A native Linux terminal toolbox, made for Arch and Arch-based distributions: processes, services, packages and containers on one screen. The executable is `borbaterminal`.
 
-Website: <https://af2b.github.io/borbatop/>
+Website: <https://af2b.github.io/borba-terminal/>
 
 One screen for processes, systemd services, pacman, sockets, boot time, the system journal, GPUs and containers. It reads `/proc`, `/sys` and cgroup v2 directly: no daemon, no GUI. One C++23 binary.
 
