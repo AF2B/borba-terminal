@@ -98,6 +98,7 @@ std::expected<void, SignalError> send_signal(core::ProcessId id, Signal signal) 
         return std::unexpected(signal_error::InvalidPid{pid});
     }
 
+    // NOLINTBEGIN(cppcoreguidelines-pro-type-vararg): `syscall` is the only entry to pidfds here.
     const long opened = ::syscall(
         SYS_pidfd_open,
         static_cast<pid_t>(pid.get()),
@@ -118,12 +119,9 @@ std::expected<void, SignalError> send_signal(core::ProcessId id, Signal signal) 
         return std::unexpected(signal_error::NoSuchProcess{});
     }
 
-    const long sent = ::syscall(
-        SYS_pidfd_send_signal,
-        pidfd.get(),
-        raw_signal(signal),
-        nullptr,
-        0U); // NOLINT(cppcoreguidelines-pro-type-vararg)
+    const long sent =
+        ::syscall(SYS_pidfd_send_signal, pidfd.get(), raw_signal(signal), nullptr, 0U);
+    // NOLINTEND(cppcoreguidelines-pro-type-vararg) // NOLINT(cppcoreguidelines-pro-type-vararg)
     if (sent < 0) {
         return std::unexpected(from_errno(errno));
     }

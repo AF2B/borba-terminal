@@ -48,9 +48,9 @@ public:
     ///
     /// @param pid process that failed
     /// @param cause reason it failed
-    ProcessFailure(core::Pid pid, ProcessFailureCause cause)
+    ProcessFailure(core::Pid pid, const ProcessFailureCause& cause)
         : pid_(pid)
-        , cause_(std::move(cause)) {}
+        , cause_(cause) {}
 
     /// Process that failed.
     [[nodiscard]] core::Pid pid() const noexcept {

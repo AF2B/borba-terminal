@@ -112,7 +112,7 @@ Reading<ConnectionReport> collect_connections_in(const std::string& proc_root) {
     std::unordered_map<core::Pid, std::string> names;
     std::vector<Connection> connections;
     connections.reserve(tables->entries.size());
-    for (core::SocketEntry& entry : tables->entries) {
+    for (const core::SocketEntry& entry : tables->entries) {
         std::vector<SocketOwner> owners;
         if (const auto holders = scan.holders.find(entry.inode()); holders != scan.holders.end()) {
             owners.reserve(holders->second.size());
@@ -124,7 +124,7 @@ Reading<ConnectionReport> collect_connections_in(const std::string& proc_root) {
                 owners.emplace_back(pid, known.first->second);
             }
         }
-        connections.emplace_back(std::move(entry), std::move(owners));
+        connections.emplace_back(entry, std::move(owners));
     }
     return ConnectionReport(std::move(connections), scan.unreadable, tables->missing);
 }

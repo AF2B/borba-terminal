@@ -133,7 +133,7 @@ GpuReport collect_gpus_in(const std::string& drm_root) {
         }
     }
     cards.insert(cards.end(), smi_cards.begin(), smi_cards.end());
-    return GpuReport(std::move(cards), std::move(nvidia_error));
+    return {std::move(cards), std::move(nvidia_error)};
 }
 
 } // namespace borba::sources

@@ -126,6 +126,8 @@ std::string describe(const ScheduleError& error) {
 }
 
 std::expected<void, ScheduleError> set_nice(core::ProcessId id, core::Nice nice) {
+    // Niceness is a number, not a character.
+    // NOLINTNEXTLINE(bugprone-signed-char-misuse,cert-str34-c)
     const int value = nice.get();
     return for_each_thread(id, [value](pid_t thread) -> std::expected<void, ScheduleError> {
         if (::setpriority(PRIO_PROCESS, static_cast<id_t>(thread), value) != 0) {

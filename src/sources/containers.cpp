@@ -23,7 +23,7 @@ bool is_alphanumeric(char character) noexcept {
 
 /// The runtime this program knows by `name`.
 std::expected<std::string_view, CommandError> known_runtime(std::string_view name) {
-    const auto found = std::ranges::find(RUNTIMES, name);
+    const auto* const found = std::ranges::find(RUNTIMES, name);
     if (found == RUNTIMES.end()) {
         return std::unexpected(command_error::UnknownRuntime{std::string(name)});
     }

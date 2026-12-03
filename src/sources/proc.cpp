@@ -11,7 +11,7 @@ constexpr std::string_view SYSTEM_PROC_ROOT = "/proc";
 constexpr std::string_view PASSWD_FILE = "/etc/passwd";
 constexpr std::string_view STAT_FILE = "stat";
 constexpr std::size_t INITIAL_PROCESS_CAPACITY = 512;
-constexpr std::size_t INITIAL_BUFFER_CAPACITY = 8 * 1'024;
+constexpr std::size_t INITIAL_BUFFER_CAPACITY = 8'192;
 
 std::optional<core::Pid> pid_of(const std::string& name) {
     const auto raw = core::parse_number<std::uint32_t>(name);
