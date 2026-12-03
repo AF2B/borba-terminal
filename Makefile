@@ -28,8 +28,10 @@ test: build ## Run the unit tests with PRESET
 	ctest --preset $(PRESET)
 
 .PHONY: bench
-bench: build ## Run the parser benchmarks
+bench: build ## Run the parser, collector and screen benchmarks
 	./build/$(PRESET)/bench/borba_core_bench "[!benchmark]"
+	./build/$(PRESET)/bench/borba_sources_bench "[!benchmark]"
+	./build/$(PRESET)/bench/borba_tui_bench "[!benchmark]"
 
 .PHONY: format
 format: ## Rewrite the sources in the project style
