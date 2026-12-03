@@ -7,6 +7,12 @@
 #include "borba/sources/doctor.hpp"
 #include "borba/sources/units.hpp"
 
+// GCC 16 at -O3 reports the destruction of a moved-from `std::string` inside the error variant as
+// maybe-uninitialized: a known false positive of its inliner, not reproducible with sanitizers.
+#if defined(__GNUC__) && !defined(__clang__)
+#pragma GCC diagnostic ignored "-Wmaybe-uninitialized"
+#endif
+
 namespace borba::sources {
 
 namespace {

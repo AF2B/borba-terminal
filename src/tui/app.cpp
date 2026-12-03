@@ -1,6 +1,7 @@
 #include "borba/tui/app.hpp"
 
 #include <algorithm>
+#include <compare>
 #include <cstdlib>
 #include <unordered_set>
 
@@ -19,10 +20,10 @@ constexpr unsigned char UTF8_CONTINUATION_BITS = 0x80;
 /// -1, 0 or 1 as `left` is before, equal to or after `right`.
 template <typename Value> int three_way(const Value& left, const Value& right) {
     const auto order = left <=> right;
-    if (order < 0) {
+    if (std::is_lt(order)) {
         return -1;
     }
-    return order > 0 ? 1 : 0;
+    return std::is_gt(order) ? 1 : 0;
 }
 
 /// Whether `byte` is the second or later byte of a UTF-8 character.
