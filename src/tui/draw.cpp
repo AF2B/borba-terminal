@@ -1114,6 +1114,7 @@ std::vector<Hint> hints_for(Tab tab) {
             {"e", "export"},
             {"p", "pkg"},
             {"␣", "pause"},
+            {",", "alerts"},
             {"q", "quit"}};
     case Tab::Services:
         return {
@@ -1123,9 +1124,10 @@ std::vector<Hint> hints_for(Tab tab) {
             {"a", "action"},
             {"e", "export"},
             {"␣", "pause"},
+            {",", "alerts"},
             {"q", "quit"}};
     case Tab::Io:
-        return {{"↑↓", "scroll"}, {"e", "export"}, {"␣", "pause"}, {"q", "quit"}};
+        return {{"↑↓", "scroll"}, {"e", "export"}, {"␣", "pause"}, {",", "alerts"}, {"q", "quit"}};
     case Tab::Containers:
         return {
             {"↑↓", "move"},
@@ -1133,6 +1135,7 @@ std::vector<Hint> hints_for(Tab tab) {
             {"l", "logs"},
             {"R", "refresh"},
             {"e", "export"},
+            {",", "alerts"},
             {"q", "quit"}};
     case Tab::Pacman:
         return {
@@ -1145,12 +1148,14 @@ std::vector<Hint> hints_for(Tab tab) {
             {"x", "restart"},
             {"R", "refresh"},
             {"e", "export"},
+            {",", "alerts"},
             {"q", "quit"}};
     case Tab::Connections:
     case Tab::Boot:
     case Tab::Logs:
     case Tab::Gpu:
-        return {{"↑↓", "scroll"}, {"R", "refresh"}, {"e", "export"}, {"q", "quit"}};
+        return {
+            {"↑↓", "scroll"}, {"R", "refresh"}, {"e", "export"}, {",", "alerts"}, {"q", "quit"}};
     }
     std::unreachable();
 }

@@ -12,6 +12,7 @@
 #include <vector>
 
 #include "borba/core/process.hpp"
+#include "borba/tui/alerts.hpp"
 #include "borba/tui/model.hpp"
 
 namespace borba::tui {
@@ -444,6 +445,20 @@ struct LoadContainerLogs {
     [[nodiscard]] bool operator==(const LoadContainerLogs&) const noexcept = default;
 };
 
+/// Keep these alert settings: use them from now on and remember them for the next run.
+struct SaveAlertSettings {
+    AlertSettings settings;
+
+    [[nodiscard]] bool operator==(const SaveAlertSettings&) const noexcept = default;
+};
+
+/// Fire the notification and the command of these alert settings once, with sample values.
+struct TestAlertAction {
+    AlertSettings settings;
+
+    [[nodiscard]] bool operator==(const TestAlertAction&) const noexcept = default;
+};
+
 /// Rebuild the Pacman report.
 struct RefreshPacman {
     [[nodiscard]] bool operator==(const RefreshPacman&) const noexcept = default;
@@ -476,6 +491,8 @@ using Command = std::variant<
     command::ControlContainer,
     command::LoadContainerLogs,
     command::RefreshPacman,
-    command::LoadLogs>;
+    command::LoadLogs,
+    command::SaveAlertSettings,
+    command::TestAlertAction>;
 
 } // namespace borba::tui

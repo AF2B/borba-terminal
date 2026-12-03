@@ -4,6 +4,8 @@
 #include <utility>
 
 #include "borba/core/checked.hpp"
+#include "borba/core/command_line.hpp"
+#include "borba/core/text.hpp"
 
 namespace borba::tui {
 
@@ -96,7 +98,237 @@ std::size_t failed_units(const Model& model) {
         }));
 }
 
+constexpr std::uint32_t PERCENT_STEP = 5;
+constexpr std::uint32_t TEMPERATURE_STEP = 5;
+constexpr std::uint32_t SUSTAIN_STEP = 5;
+constexpr std::uint32_t COOLDOWN_STEP = 30;
+constexpr std::string_view ON_TEXT = "on";
+constexpr std::string_view OFF_TEXT = "off";
+
+std::string sentence_for_range(std::string_view label, const AlertFieldRange& range) {
+    return std::string(label) + " must be a whole number from " + std::to_string(range.min) +
+           " to " + std::to_string(range.max);
+}
+
+std::optional<bool> switch_of(std::string_view text) {
+    const std::string lowered = core::to_lower_ascii(core::trim(text));
+    if (lowered == ON_TEXT || lowered == "true" || lowered == "yes" || lowered == "1") {
+        return true;
+    }
+    if (lowered == OFF_TEXT || lowered == "false" || lowered == "no" || lowered == "0") {
+        return false;
+    }
+    return std::nullopt;
+}
+
+void store_number(AlertSettings& settings, AlertField field, std::uint32_t number) {
+    switch (field) {
+    case AlertField::Cpu:
+        settings.thresholds.cpu = core::Permille(number * PERMILLE_PER_PERCENT);
+        break;
+    case AlertField::Memory:
+        settings.thresholds.memory = core::Permille(number * PERMILLE_PER_PERCENT);
+        break;
+    case AlertField::Swap:
+        settings.thresholds.swap = core::Permille(number * PERMILLE_PER_PERCENT);
+        break;
+    case AlertField::Pressure:
+        settings.thresholds.pressure = core::Hundredths(number * HUNDREDTHS_PER_UNIT);
+        break;
+    case AlertField::Temperature:
+        settings.thresholds.temperature_degrees = static_cast<std::int32_t>(number);
+        break;
+    case AlertField::Sustain:
+        settings.sustain_seconds = number;
+        break;
+    case AlertField::Cooldown:
+        settings.cooldown_seconds = number;
+        break;
+    case AlertField::Notify:
+    case AlertField::Action:
+        break;
+    }
+}
+
 } // namespace
+
+std::string_view alert_field_label(AlertField field) noexcept {
+    switch (field) {
+    case AlertField::Cpu:
+        return "CPU usage";
+    case AlertField::Memory:
+        return "Memory in use";
+    case AlertField::Swap:
+        return "Swap in use";
+    case AlertField::Pressure:
+        return "Pressure stall";
+    case AlertField::Temperature:
+        return "Temperature";
+    case AlertField::Sustain:
+        return "Must hold for";
+    case AlertField::Cooldown:
+        return "Pause between alerts";
+    case AlertField::Notify:
+        return "Desktop notification";
+    case AlertField::Action:
+        return "Command to run";
+    }
+    std::unreachable();
+}
+
+std::string_view alert_field_key(AlertField field) noexcept {
+    switch (field) {
+    case AlertField::Cpu:
+        return "cpu";
+    case AlertField::Memory:
+        return "memory";
+    case AlertField::Swap:
+        return "swap";
+    case AlertField::Pressure:
+        return "pressure";
+    case AlertField::Temperature:
+        return "temperature";
+    case AlertField::Sustain:
+        return "sustain";
+    case AlertField::Cooldown:
+        return "cooldown";
+    case AlertField::Notify:
+        return "notify";
+    case AlertField::Action:
+        return "command";
+    }
+    std::unreachable();
+}
+
+std::optional<AlertField> alert_field_from_key(std::string_view key) noexcept {
+    for (const AlertField field : ALL_ALERT_FIELDS) {
+        if (alert_field_key(field) == key) {
+            return field;
+        }
+    }
+    return std::nullopt;
+}
+
+std::string_view alert_field_unit(AlertField field) noexcept {
+    switch (field) {
+    case AlertField::Cpu:
+    case AlertField::Memory:
+    case AlertField::Swap:
+    case AlertField::Pressure:
+        return "%";
+    case AlertField::Temperature:
+        return "°C";
+    case AlertField::Sustain:
+    case AlertField::Cooldown:
+        return "s";
+    case AlertField::Notify:
+    case AlertField::Action:
+        return "";
+    }
+    std::unreachable();
+}
+
+std::optional<AlertFieldRange> alert_field_range(AlertField field) noexcept {
+    switch (field) {
+    case AlertField::Cpu:
+    case AlertField::Memory:
+    case AlertField::Swap:
+    case AlertField::Pressure:
+        return AlertFieldRange{MIN_ALERT_PERCENT, MAX_ALERT_PERCENT, PERCENT_STEP};
+    case AlertField::Temperature:
+        return AlertFieldRange{
+            static_cast<std::uint32_t>(MIN_ALERT_TEMPERATURE),
+            static_cast<std::uint32_t>(MAX_ALERT_TEMPERATURE),
+            TEMPERATURE_STEP};
+    case AlertField::Sustain:
+        return AlertFieldRange{0, MAX_SUSTAIN_SECONDS, SUSTAIN_STEP};
+    case AlertField::Cooldown:
+        return AlertFieldRange{0, MAX_COOLDOWN_SECONDS, COOLDOWN_STEP};
+    case AlertField::Notify:
+    case AlertField::Action:
+        return std::nullopt;
+    }
+    std::unreachable();
+}
+
+std::optional<std::uint32_t> alert_field_number(const AlertSettings& settings, AlertField field) {
+    switch (field) {
+    case AlertField::Cpu:
+        return static_cast<std::uint32_t>(settings.thresholds.cpu.get() / PERMILLE_PER_PERCENT);
+    case AlertField::Memory:
+        return static_cast<std::uint32_t>(settings.thresholds.memory.get() / PERMILLE_PER_PERCENT);
+    case AlertField::Swap:
+        return static_cast<std::uint32_t>(settings.thresholds.swap.get() / PERMILLE_PER_PERCENT);
+    case AlertField::Pressure:
+        return settings.thresholds.pressure.get() / HUNDREDTHS_PER_UNIT;
+    case AlertField::Temperature:
+        return static_cast<std::uint32_t>(std::max(settings.thresholds.temperature_degrees, 0));
+    case AlertField::Sustain:
+        return settings.sustain_seconds;
+    case AlertField::Cooldown:
+        return settings.cooldown_seconds;
+    case AlertField::Notify:
+    case AlertField::Action:
+        return std::nullopt;
+    }
+    std::unreachable();
+}
+
+std::string alert_field_text(const AlertSettings& settings, AlertField field) {
+    if (const auto number = alert_field_number(settings, field)) {
+        return std::to_string(*number);
+    }
+    if (field == AlertField::Notify) {
+        return std::string(settings.notify ? ON_TEXT : OFF_TEXT);
+    }
+    return core::join_command_line(settings.command);
+}
+
+std::expected<void, std::string>
+set_alert_field(AlertSettings& settings, AlertField field, std::string_view text) {
+    if (const auto range = alert_field_range(field)) {
+        const auto number = core::parse_number<std::uint32_t>(core::trim(text));
+        if (!number.has_value() || *number < range->min || *number > range->max) {
+            return std::unexpected(sentence_for_range(alert_field_label(field), *range));
+        }
+        store_number(settings, field, *number);
+        return {};
+    }
+    if (field == AlertField::Notify) {
+        const auto enabled = switch_of(text);
+        if (!enabled.has_value()) {
+            return std::unexpected(std::string("notification must be on or off"));
+        }
+        settings.notify = *enabled;
+        return {};
+    }
+    auto words = core::split_command_line(text);
+    if (!words.has_value()) {
+        return std::unexpected(std::string(core::describe(words.error())));
+    }
+    settings.command = std::move(*words);
+    return {};
+}
+
+std::string threshold_text(AlertKind kind, const AlertThresholds& thresholds) {
+    switch (kind) {
+    case AlertKind::Cpu:
+        return percent_of(thresholds.cpu.get());
+    case AlertKind::Memory:
+        return percent_of(thresholds.memory.get());
+    case AlertKind::Swap:
+        return percent_of(thresholds.swap.get());
+    case AlertKind::CpuPressure:
+    case AlertKind::MemoryPressure:
+    case AlertKind::IoPressure:
+        return core::format_hundredths(thresholds.pressure) + '%';
+    case AlertKind::Temperature:
+        return std::to_string(thresholds.temperature_degrees) + "°C";
+    case AlertKind::FailedUnits:
+        return "1";
+    }
+    std::unreachable();
+}
 
 AlertThresholds AlertThresholds::from_percent(
     std::uint32_t cpu_percent,
@@ -116,6 +348,10 @@ AlertThresholds AlertThresholds::from_percent(
                 core::saturating_mul(pressure_percent, HUNDREDTHS_PER_UNIT), UINT32_MAX))),
         .temperature_degrees = temperature_degrees,
     };
+}
+
+std::string_view Alert::label() const noexcept {
+    return label_of(kind_);
 }
 
 std::string Alert::to_string() const {

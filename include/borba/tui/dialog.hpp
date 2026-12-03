@@ -68,6 +68,7 @@ struct DialogOutcome {
         Closed,    ///< the dialog was cancelled
         Confirmed, ///< the dialog was confirmed and asks the program to act (`command`)
         Switch,    ///< the dialog hands over to another one (`next`)
+        Act,       ///< the dialog asks the program to act (`command`) and stays open
     };
 
     Kind kind;
@@ -92,6 +93,13 @@ struct DialogOutcome {
     ///
     /// @param next the dialog to show instead
     [[nodiscard]] static DialogOutcome switch_to(Dialog next);
+
+    /// The dialog stays open and asks the program to act.
+    ///
+    /// @param command what to do
+    [[nodiscard]] static DialogOutcome act(Command command) {
+        return {Kind::Act, std::move(command), nullptr};
+    }
 };
 
 /// A signal picker for one process.
@@ -177,6 +185,18 @@ struct PackagesDialog {
 };
 
 /// The open modal dialog.
+/// The alert settings being adjusted: a working copy that the screen shows live, and the values
+/// to go back to when the person cancels.
+struct SettingsDialog {
+    AlertSettings original;             ///< what was in force when the dialog opened
+    AlertSettings working;              ///< what the person has set so far
+    std::size_t selected = 0;           ///< position in `ALL_ALERT_FIELDS`
+    std::optional<std::string> editing; ///< the text being typed for the selected field
+    std::string message;                ///< why the last typed value was refused; empty when fine
+
+    [[nodiscard]] bool operator==(const SettingsDialog&) const noexcept = default;
+};
+
 class Dialog {
 public:
     /// A signal picker for one process.
@@ -205,6 +225,17 @@ public:
     ///
     /// @param unit the unit name
     [[nodiscard]] static Dialog service(std::string_view unit);
+
+    /// The dialog that adjusts the alert settings.
+    ///
+    /// @param current the settings in force now
+    [[nodiscard]] static Dialog alerts(const AlertSettings& current);
+
+    /// The settings as adjusted so far, when this is the alert settings dialog.
+    [[nodiscard]] const AlertSettings* alert_working() const noexcept;
+
+    /// The settings to go back to on cancel, when this is the alert settings dialog.
+    [[nodiscard]] const AlertSettings* alert_original() const noexcept;
 
     /// An action picker for one container.
     ///
@@ -249,7 +280,8 @@ private:
         ServiceDialog,
         ContainerDialog,
         UpdateDialog,
-        PackagesDialog>;
+        PackagesDialog,
+        SettingsDialog>;
 
     explicit Dialog(Variant inner)
         : inner_(std::move(inner)) {}

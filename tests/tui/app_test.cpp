@@ -502,6 +502,58 @@ TEST_CASE("app: the selection follows the process, not the row") {
     CHECK(app.selected_pid == core::Pid(3));
 }
 
+App busy_cpu_app() {
+    App app{UiConfig{}};
+    Model model = Model::empty(4);
+    model.cpu_history.push(800);
+    app.apply_model(std::move(model));
+    return app;
+}
+
+TEST_CASE("app: the comma opens the alert settings, which take effect live and revert on cancel") {
+    App app = busy_cpu_app();
+    REQUIRE(app.alerts().empty());
+
+    (void)app.handle_key(key(U','));
+    REQUIRE(app.dialog.has_value());
+    (void)app.handle_key(key(Key::Kind::Left));
+    (void)app.handle_key(key(Key::Kind::Left));
+    CHECK(app.config.alerts.thresholds.cpu.get() == 800);
+    REQUIRE(app.alerts().size() == 1);
+    CHECK(app.alerts().front().kind() == AlertKind::Cpu);
+
+    (void)app.handle_key(key(Key::Kind::Escape));
+    CHECK_FALSE(app.dialog.has_value());
+    CHECK(app.config.alerts.thresholds.cpu.get() == 900);
+    CHECK(app.alerts().empty());
+}
+
+TEST_CASE("app: saving the alert settings keeps them and hands them to the program") {
+    App app = busy_cpu_app();
+    (void)app.handle_key(key(U','));
+    (void)app.handle_key(key(Key::Kind::Left));
+
+    const Reply reply = app.handle_key(key(Key::Kind::Enter));
+
+    REQUIRE(reply.has_value());
+    const auto* save = std::get_if<command::SaveAlertSettings>(&*reply);
+    REQUIRE(save != nullptr);
+    CHECK(save->settings.thresholds.cpu.get() == 850);
+    CHECK_FALSE(app.dialog.has_value());
+    CHECK(app.config.alerts.thresholds.cpu.get() == 850);
+}
+
+TEST_CASE("app: testing the alert action keeps the dialog open") {
+    App app = busy_cpu_app();
+    (void)app.handle_key(key(U','));
+
+    const Reply reply = app.handle_key(key(U't'));
+
+    REQUIRE(reply.has_value());
+    CHECK(std::holds_alternative<command::TestAlertAction>(*reply));
+    CHECK(app.dialog.has_value());
+}
+
 TEST_CASE("app: the filter matches any column and can be cleared") {
     App app = app_with({row(10, 0, 5, "firefox"), row(11, 0, 5, "compiler")});
     (void)app.handle_key(key(U'/'));

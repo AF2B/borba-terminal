@@ -39,6 +39,110 @@ TEST_CASE("dialog: escape and q close every dialog") {
     }
 }
 
+void type_text(Dialog& dialog, std::string_view text) {
+    for (const char character : text) {
+        REQUIRE(
+            dialog.handle_key(press(static_cast<char32_t>(character))).kind ==
+            DialogOutcome::Kind::Open);
+    }
+}
+
+TEST_CASE("alert settings dialog: it shows every field and starts on the first") {
+    const Dialog dialog = Dialog::alerts(AlertSettings{});
+    const DialogView view = dialog.view(60);
+    CHECK(view.title == "ALERTS");
+    for (const AlertField field : ALL_ALERT_FIELDS) {
+        CHECK(contains(view, alert_field_label(field)));
+    }
+    REQUIRE(dialog.alert_working() != nullptr);
+    CHECK(*dialog.alert_working() == AlertSettings{});
+    CHECK(*dialog.alert_original() == AlertSettings{});
+}
+
+TEST_CASE("alert settings dialog: arrows move, left and right adjust by a step within the range") {
+    Dialog dialog = Dialog::alerts(AlertSettings{});
+    (void)dialog.handle_key(press(Key::Kind::Left));
+    CHECK(dialog.alert_working()->thresholds.cpu.get() == 850);
+    (void)dialog.handle_key(press(Key::Kind::Right));
+    (void)dialog.handle_key(press(Key::Kind::Right));
+    (void)dialog.handle_key(press(Key::Kind::Right));
+    CHECK(dialog.alert_working()->thresholds.cpu.get() == 1'000); // the top of the range
+
+    (void)dialog.handle_key(press(Key::Kind::Down));
+    (void)dialog.handle_key(press(U'-'));
+    CHECK(dialog.alert_working()->thresholds.memory.get() == 850);
+    CHECK(dialog.alert_original()->thresholds.memory.get() == 900);
+}
+
+TEST_CASE("alert settings dialog: the switch flips and the others are not touched") {
+    Dialog dialog = Dialog::alerts(AlertSettings{});
+    for (std::size_t row = 0; row < 7; ++row) {
+        (void)dialog.handle_key(press(Key::Kind::Down));
+    }
+    (void)dialog.handle_key(press(U' '));
+    CHECK(dialog.alert_working()->notify);
+    (void)dialog.handle_key(press(Key::Kind::Left));
+    CHECK_FALSE(dialog.alert_working()->notify);
+}
+
+TEST_CASE("alert settings dialog: typing digits replaces a number, and a bad one is refused") {
+    Dialog dialog = Dialog::alerts(AlertSettings{});
+    type_text(dialog, "7");
+    type_text(dialog, "5");
+    CHECK(contains(dialog.view(60), "75█"));
+    (void)dialog.handle_key(press(Key::Kind::Enter));
+    CHECK(dialog.alert_working()->thresholds.cpu.get() == 750);
+
+    type_text(dialog, "250");
+    CHECK(dialog.handle_key(press(Key::Kind::Enter)).kind == DialogOutcome::Kind::Open);
+    CHECK(contains(dialog.view(60), "from 1 to 100"));
+    CHECK(dialog.alert_working()->thresholds.cpu.get() == 750);
+    (void)dialog.handle_key(press(Key::Kind::Escape));
+    CHECK(contains(dialog.view(60), "CPU usage"));
+}
+
+TEST_CASE("alert settings dialog: letters are ignored while typing a number") {
+    Dialog dialog = Dialog::alerts(AlertSettings{});
+    type_text(dialog, "8a0b");
+    (void)dialog.handle_key(press(Key::Kind::Enter));
+    CHECK(dialog.alert_working()->thresholds.cpu.get() == 800);
+}
+
+TEST_CASE("alert settings dialog: the command is typed as a line, and q is a letter while typing") {
+    Dialog dialog = Dialog::alerts(AlertSettings{});
+    (void)dialog.handle_key(press(Key::Kind::End));
+    type_text(dialog, "e");
+    type_text(dialog, R"(logger -t "borba q")");
+    (void)dialog.handle_key(press(Key::Kind::Enter));
+    CHECK(dialog.alert_working()->command == std::vector<std::string>{"logger", "-t", "borba q"});
+
+    (void)dialog.handle_key(press(U'e'));
+    type_text(dialog, R"( "unclosed)");
+    (void)dialog.handle_key(press(Key::Kind::Enter));
+    CHECK(contains(dialog.view(60), "quote"));
+    CHECK(dialog.alert_working()->command.size() == 3);
+}
+
+TEST_CASE("alert settings dialog: enter saves, t tests without closing, escape cancels") {
+    Dialog dialog = Dialog::alerts(AlertSettings{});
+    (void)dialog.handle_key(press(Key::Kind::Left));
+
+    const DialogOutcome tested = dialog.handle_key(press(U't'));
+    REQUIRE(tested.kind == DialogOutcome::Kind::Act);
+    REQUIRE(tested.command.has_value());
+    const auto* test = std::get_if<command::TestAlertAction>(&*tested.command);
+    REQUIRE(test != nullptr);
+    CHECK(test->settings.thresholds.cpu.get() == 850);
+
+    const DialogOutcome saved = dialog.handle_key(press(Key::Kind::Enter));
+    REQUIRE(saved.kind == DialogOutcome::Kind::Confirmed);
+    const auto* save = std::get_if<command::SaveAlertSettings>(&*saved.command);
+    REQUIRE(save != nullptr);
+    CHECK(save->settings.thresholds.cpu.get() == 850);
+
+    CHECK(dialog.handle_key(press(Key::Kind::Escape)).kind == DialogOutcome::Kind::Closed);
+}
+
 TEST_CASE("dialog: the signal dialog confirms the selected signal") {
     Dialog dialog = Dialog::signal(id(), "tool");
     CHECK(dialog.handle_key(press(Key::Kind::Down)).kind == DialogOutcome::Kind::Open);

@@ -159,7 +159,7 @@ void App::set_replay(std::size_t index, std::size_t total) {
 }
 
 void App::refresh_alerts() {
-    std::vector<Alert> current = evaluate(model, config.alerts);
+    std::vector<Alert> current = evaluate(model, config.alerts.thresholds);
     std::optional<std::string> announced;
     for (const Alert& alert : current) {
         const bool known = std::ranges::any_of(
@@ -173,6 +173,15 @@ void App::refresh_alerts() {
     if (announced.has_value()) {
         notify("alert: " + *announced, MessageKind::Error);
     }
+}
+
+void App::reevaluate_alerts() {
+    alerts_ = evaluate(model, config.alerts.thresholds);
+}
+
+std::optional<Command> App::open_alert_settings_dialog() {
+    dialog = Dialog::alerts(config.alerts);
+    return std::nullopt;
 }
 
 void App::set_pacman(PacmanView view) {
@@ -528,6 +537,8 @@ std::optional<Command> App::handle_char(char32_t character) {
         return request_export();
     case U'u':
         return open_update_dialog();
+    case U',':
+        return open_alert_settings_dialog();
     default:
         break;
     }
@@ -885,9 +896,20 @@ std::optional<Command> App::handle_dialog_key(Key key) {
         return std::nullopt;
     }
     DialogOutcome outcome = dialog->handle_key(key);
+    // Adjusting the alert settings shows its effect at once; cancelling puts the old ones back.
+    if (const AlertSettings* working = dialog->alert_working()) {
+        if (outcome.kind == DialogOutcome::Kind::Closed) {
+            config.alerts = *dialog->alert_original();
+        } else {
+            config.alerts = *working;
+        }
+        reevaluate_alerts();
+    }
     switch (outcome.kind) {
     case DialogOutcome::Kind::Open:
         return std::nullopt;
+    case DialogOutcome::Kind::Act:
+        return std::move(outcome.command);
     case DialogOutcome::Kind::Closed:
         dialog.reset();
         return std::nullopt;
