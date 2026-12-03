@@ -21,6 +21,7 @@ Theme Theme::of(ThemeKind kind) noexcept {
     std::unreachable();
 }
 
+// NOLINTBEGIN(readability-magic-numbers): the Borba Design System color tokens.
 Theme Theme::borba() noexcept {
     return {
         .background = Color::rgb(NONE, NONE, NONE),
@@ -34,6 +35,7 @@ Theme Theme::borba() noexcept {
         .selected_foreground = Color::rgb(NONE, NONE, NONE),
     };
 }
+// NOLINTEND(readability-magic-numbers)
 
 Theme Theme::ansi() noexcept {
     using Kind = Color::Kind;

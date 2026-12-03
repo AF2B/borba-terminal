@@ -36,7 +36,7 @@ struct Key {
         BackTab,   ///< shift+tab
     };
 
-    Kind kind;
+    Kind kind = Kind::Char;
     char32_t character = U'\0';
 
     /// The key for a printable character.
@@ -348,16 +348,16 @@ struct SeekTo {
 
 /// Deliver a signal to a process.
 struct SendSignal {
-    core::ProcessId id;  ///< PID plus start time, so a reused PID is never hit
-    SignalChoice signal; ///< signal to send
+    core::ProcessId id; ///< PID plus start time, so a reused PID is never hit
+    SignalChoice signal = SignalChoice::Terminate; ///< signal to send
 
     [[nodiscard]] bool operator==(const SendSignal&) const noexcept = default;
 };
 
 /// Change the niceness of a process.
 struct SetNice {
-    core::ProcessId id; ///< PID plus start time
-    core::Nice nice;    ///< new niceness
+    core::ProcessId id;                       ///< PID plus start time
+    core::Nice nice = core::Nice::clamped(0); ///< new niceness
 
     [[nodiscard]] bool operator==(const SetNice&) const noexcept = default;
 };

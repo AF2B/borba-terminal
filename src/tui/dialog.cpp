@@ -98,7 +98,11 @@ DialogOutcome nice_key(NiceDialog& dialog, Key key) {
     case Key::Kind::Enter:
         return DialogOutcome::confirmed(command::SetNice{dialog.id, dialog.chosen});
     case Key::Kind::Char:
-        delta = is_char(key, U'k') ? -NICE_FINE_STEP : (is_char(key, U'j') ? NICE_FINE_STEP : 0);
+        if (is_char(key, U'k')) {
+            delta = -NICE_FINE_STEP;
+        } else if (is_char(key, U'j')) {
+            delta = NICE_FINE_STEP;
+        }
         break;
     case Key::Kind::Left:
     case Key::Kind::Right:

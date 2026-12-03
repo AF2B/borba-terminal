@@ -1,8 +1,10 @@
 #include "borba/tui/app.hpp"
 
 #include <algorithm>
+#include <cstdlib>
 #include <unordered_set>
 
+#include "borba/core/checked.hpp"
 #include "borba/core/text.hpp"
 #include "borba/core/tree.hpp"
 #include "borba/tui/widgets.hpp"
@@ -10,6 +12,23 @@
 namespace borba::tui {
 
 namespace {
+
+constexpr unsigned char UTF8_CONTINUATION_MASK = 0xC0;
+constexpr unsigned char UTF8_CONTINUATION_BITS = 0x80;
+
+/// -1, 0 or 1 as `left` is before, equal to or after `right`.
+template <typename Value> int three_way(const Value& left, const Value& right) {
+    const auto order = left <=> right;
+    if (order < 0) {
+        return -1;
+    }
+    return order > 0 ? 1 : 0;
+}
+
+/// Whether `byte` is the second or later byte of a UTF-8 character.
+bool is_continuation_byte(char byte) noexcept {
+    return (static_cast<unsigned char>(byte) & UTF8_CONTINUATION_MASK) == UTF8_CONTINUATION_BITS;
+}
 
 constexpr std::uint8_t MESSAGE_TTL_TICKS = 4;
 constexpr std::ptrdiff_t PAGE_ROWS = 10;
@@ -702,7 +721,7 @@ std::vector<std::string> App::stale_service_units() const {
         }
     }
     std::ranges::sort(units);
-    units.erase(std::unique(units.begin(), units.end()), units.end());
+    units.erase(std::ranges::unique(units).begin(), units.end());
     return units;
 }
 
@@ -856,9 +875,9 @@ void App::handle_logs_key(Key key) {
     } else if (key.kind == Key::Kind::End || is_char(key, U'G')) {
         logs->scroll = 0;
     } else if (const auto step = nav_step(key)) {
-        const auto distance = static_cast<std::size_t>(*step < 0 ? -*step : *step);
+        const auto distance = static_cast<std::size_t>(std::abs(*step));
         logs->scroll = *step > 0 ? std::min(logs->scroll + distance, last)
-                                 : (logs->scroll > distance ? logs->scroll - distance : 0);
+                                 : core::saturating_sub(logs->scroll, distance);
     }
 }
 
@@ -866,7 +885,7 @@ void App::handle_filter_key(Key key) {
     if (key.kind == Key::Kind::Char) {
         core::append_utf8(filter, key.character);
     } else if (key.kind == Key::Kind::Backspace) {
-        while (!filter.empty() && (static_cast<unsigned char>(filter.back()) & 0xC0U) == 0x80U) {
+        while (!filter.empty() && is_continuation_byte(filter.back())) {
             filter.pop_back();
         }
         if (!filter.empty()) {
@@ -991,16 +1010,16 @@ bool App::compare(std::size_t left_index, std::size_t right_index) const {
     int ordering = 0;
     switch (sort) {
     case SortKey::Cpu:
-        ordering = left.cpu < right.cpu ? -1 : (left.cpu > right.cpu ? 1 : 0);
+        ordering = three_way(left.cpu, right.cpu);
         break;
     case SortKey::Memory:
-        ordering = left.memory < right.memory ? -1 : (left.memory > right.memory ? 1 : 0);
+        ordering = three_way(left.memory, right.memory);
         break;
     case SortKey::Pid:
-        ordering = left.pid < right.pid ? -1 : (left.pid > right.pid ? 1 : 0);
+        ordering = three_way(left.pid, right.pid);
         break;
     case SortKey::Command:
-        ordering = left.command < right.command ? -1 : (left.command > right.command ? 1 : 0);
+        ordering = three_way(left.command, right.command);
         break;
     }
     if (descending) {

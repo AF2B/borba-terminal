@@ -90,8 +90,8 @@ struct MountRow {
 
 /// Running kernel versus installed modules.
 struct KernelView {
-    std::string running;     ///< release of the running kernel
-    bool reboot_recommended; ///< whether a reboot is recommended
+    std::string running;             ///< release of the running kernel
+    bool reboot_recommended = false; ///< whether a reboot is recommended
 
     [[nodiscard]] bool operator==(const KernelView&) const noexcept = default;
 };

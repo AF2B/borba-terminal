@@ -32,7 +32,9 @@ Checks: >
   -misc-no-recursion,
   -readability-trivial-switch,
   -readability-trailing-comma,
-  -performance-inefficient-string-concatenation
+  -performance-inefficient-string-concatenation,
+  -cppcoreguidelines-non-private-member-variables-in-classes,
+  -misc-non-private-member-variables-in-classes
 WarningsAsErrors: '*'
 HeaderFilterRegex: '.*/include/borba/.*'
 CheckOptions:

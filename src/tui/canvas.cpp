@@ -91,6 +91,9 @@ split(Direction direction, const std::vector<Constraint>& constraints, Rect area
                 continue;
             }
             const std::size_t left_to_serve = flexible - served;
+            if (left_to_serve == 0) {
+                break;
+            }
             const auto extra = static_cast<std::uint32_t>(remaining / left_to_serve);
             sizes[index] = static_cast<std::uint16_t>(sizes[index] + extra);
             remaining -= extra;
@@ -223,8 +226,8 @@ void Block::draw(Canvas& canvas, Rect area) const {
         return;
     }
     canvas.paint(area, fill);
-    const std::uint16_t last_column = static_cast<std::uint16_t>(area.x + area.width - 1);
-    const std::uint16_t last_row = static_cast<std::uint16_t>(area.y + area.height - 1);
+    const auto last_column = static_cast<std::uint16_t>(area.x + area.width - 1);
+    const auto last_row = static_cast<std::uint16_t>(area.y + area.height - 1);
 
     const auto put =
         [&canvas, &area, this](std::uint16_t column, std::uint16_t row, std::string_view glyph) {

@@ -13,14 +13,20 @@
 
 namespace borba::tui {
 
+/// Default usage level for an alert, in permille.
+inline constexpr std::uint64_t DEFAULT_USAGE_ALERT = 900;             // 90.0 %
+inline constexpr std::uint32_t DEFAULT_PRESSURE_ALERT = 2'000;        // 20.00 %
+inline constexpr std::int32_t DEFAULT_TEMPERATURE_ALERT_DEGREES = 85; // degrees Celsius
+
 /// The levels from which a reading raises an alert.
 struct AlertThresholds {
-    core::Permille cpu{900};    ///< machine-wide CPU usage
-    core::Permille memory{900}; ///< share of memory in use
-    core::Permille swap{900};   ///< share of swap in use
-    core::Hundredths pressure{
-        2'000}; ///< share of the last 10 seconds some task stalled (PSI `some`, `avg10`)
-    std::int32_t temperature_degrees = 85; ///< CPU temperature, in degrees Celsius
+    core::Permille cpu{DEFAULT_USAGE_ALERT};           ///< machine-wide CPU usage
+    core::Permille memory{DEFAULT_USAGE_ALERT};        ///< share of memory in use
+    core::Permille swap{DEFAULT_USAGE_ALERT};          ///< share of swap in use
+    core::Hundredths pressure{DEFAULT_PRESSURE_ALERT}; ///< share of the last 10 seconds some task
+                                                       ///< stalled (PSI `some`, `avg10`)
+    std::int32_t temperature_degrees =
+        DEFAULT_TEMPERATURE_ALERT_DEGREES; ///< CPU temperature, in degrees Celsius
 
     /// Thresholds given in whole percent (and degrees), as a configuration file states them.
     ///

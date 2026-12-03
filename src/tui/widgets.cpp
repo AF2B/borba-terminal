@@ -10,6 +10,8 @@ namespace borba::tui {
 
 namespace {
 
+constexpr char32_t REPLACEMENT_CHARACTER = U'\uFFFD';
+
 constexpr std::string_view BAR_FILLED = "█";
 constexpr std::string_view BAR_EMPTY = "░";
 constexpr std::array<std::string_view, 8> SPARK_GLYPHS = {"▁", "▂", "▃", "▄", "▅", "▆", "▇", "█"};
@@ -61,7 +63,7 @@ std::pair<std::size_t, std::size_t> bar_cells(std::uint64_t permille, std::size_
         core::saturating_add(
             core::saturating_mul(std::min(permille, FULL_SCALE), width), HALF_SCALE) /
         FULL_SCALE;
-    const std::size_t filled = static_cast<std::size_t>(std::min<std::uint64_t>(scaled, width));
+    const auto filled = static_cast<std::size_t>(std::min<std::uint64_t>(scaled, width));
     return {filled, width - filled};
 }
 
@@ -100,7 +102,7 @@ std::string safe(std::string_view text) {
     while (position < text.size()) {
         const core::DecodedChar next = core::decode_utf8(text, position);
         if (is_control(next.code_point)) {
-            core::append_utf8(cleaned, 0xFFFD);
+            core::append_utf8(cleaned, REPLACEMENT_CHARACTER);
         } else {
             cleaned.append(text.substr(position, next.length));
         }
