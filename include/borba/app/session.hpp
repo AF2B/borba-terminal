@@ -14,8 +14,10 @@
 
 #include "borba/app/alert_watcher.hpp"
 #include "borba/app/config.hpp"
+#include "borba/app/private_file.hpp"
 #include "borba/app/worker.hpp"
 #include "borba/tui/app.hpp"
+#include "borba/tui/recorder.hpp"
 
 namespace borba::app {
 
@@ -26,7 +28,17 @@ public:
     ///
     /// @param models the recorded samples, oldest first; must not be empty
     /// @param interval time each sample stays on screen
-    Replay(std::vector<tui::Model> models, std::chrono::milliseconds interval);
+    /// @param labels what to say about each sample in the header (parallel to `models`); empty
+    ///        for a plain recording
+    Replay(
+        std::vector<tui::Model> models,
+        std::chrono::milliseconds interval,
+        std::vector<std::string> labels = {});
+
+    /// Moves to the newest sample.
+    ///
+    /// @param app the screen state to update
+    void jump_to_last(tui::App& app);
 
     /// Puts the sample at the current position on the screen.
     ///
@@ -47,6 +59,7 @@ public:
 
 private:
     std::vector<tui::Model> models_;
+    std::vector<std::string> labels_;
     std::size_t position_ = 0;
     std::chrono::milliseconds interval_;
     std::chrono::steady_clock::time_point shown_at_;
@@ -111,6 +124,13 @@ private:
     void drain_events();
     void export_current(const tui::ExportRequest& request);
     void refuse_on_recording();
+    void record_sample(const tui::Model& model);
+    void apply_recorder(const tui::RecorderSettings& settings);
+    void export_history();
+    void open_history();
+    void close_history();
+    void refresh_recording_view();
+    void write_permanent(const tui::Model& model, std::chrono::system_clock::time_point at);
     void fire_due_alerts();
     void save_alert_settings(const tui::AlertSettings& settings);
     void test_alert_action(const tui::AlertSettings& settings);
@@ -120,6 +140,13 @@ private:
     tui::AlertSettings alert_settings_;
     AlertWatcher watcher_;
     std::optional<std::string> state_file_;
+    tui::RecorderSettings recorder_settings_;
+    tui::Recorder recorder_;
+    std::optional<PrivateFile> permanent_file_;
+    std::optional<std::string> permanent_path_;
+    std::uint64_t permanent_bytes_ = 0;
+    std::optional<std::string> last_export_;
+    bool browsing_history_ = false;
     std::optional<Replay> replay_;
     TerminalGate gate_;
 };

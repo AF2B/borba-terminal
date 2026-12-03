@@ -9,18 +9,22 @@
 
 #pragma once
 
+#include <chrono>
 #include <cstddef>
 #include <cstdint>
+#include <deque>
 #include <expected>
 #include <string>
 #include <variant>
 #include <vector>
 
 #include "borba/app/config.hpp"
+#include "borba/app/export.hpp"
 #include "borba/app/snapshot.hpp"
 #include "borba/core/json.hpp"
 #include "borba/sources/error.hpp"
 #include "borba/tui/model.hpp"
+#include "borba/tui/recorder.hpp"
 
 namespace borba::app {
 
@@ -94,6 +98,21 @@ using RecordingError = std::variant<
     const std::string& path,
     std::uint32_t samples,
     CommandLines commands);
+
+/// Saves the samples the recorder holds to a new file, as JSON Lines that `replay` can open.
+///
+/// The name is `borba-terminal-recording-<YYYYMMDD-HHMMSS>.jsonl` (UTC), with a numeric suffix
+/// when taken. The file is readable by its owner only and an existing file is never replaced.
+/// Command lines are never written.
+///
+/// @param directory where to create the file
+/// @param samples what to write, oldest first
+/// @param now the time to stamp the file with
+/// @return the path of the new file, or why it could not be written
+[[nodiscard]] std::expected<std::string, ExportError> export_recording(
+    const std::string& directory,
+    const std::deque<tui::Recorded>& samples,
+    std::chrono::system_clock::time_point now);
 
 /// Loads a recording as one model per sample, with sparkline histories rebuilt along the way.
 ///

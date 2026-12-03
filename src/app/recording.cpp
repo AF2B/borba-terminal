@@ -1,7 +1,9 @@
 #include "borba/app/recording.hpp"
 
 #include <algorithm>
+#include <cerrno>
 #include <chrono>
+#include <format>
 #include <fstream>
 #include <limits>
 #include <sstream>
@@ -9,6 +11,7 @@
 #include <unordered_map>
 
 #include "borba/app/private_file.hpp"
+#include "borba/core/clock.hpp"
 #include "borba/core/text.hpp"
 #include "borba/sources/files.hpp"
 
@@ -17,6 +20,7 @@ namespace borba::app {
 namespace {
 
 constexpr std::int64_t MILLI_PER_DEGREE = 1'000;
+constexpr std::uint32_t EXPORT_NAME_ATTEMPTS = 10;
 constexpr std::string_view INTERRUPTED_LINE_NEWLINE = "\n";
 
 using core::Json;
@@ -671,6 +675,43 @@ std::expected<void, RecordingError> record(
         }
     }
     return {};
+}
+
+std::expected<std::string, ExportError> export_recording(
+    const std::string& directory,
+    const std::deque<tui::Recorded>& samples,
+    std::chrono::system_clock::time_point now) {
+    if (samples.empty()) {
+        return std::unexpected(ExportError{directory, "nothing has been recorded yet"});
+    }
+    const auto since_epoch =
+        std::chrono::duration_cast<std::chrono::seconds>(now.time_since_epoch());
+    const auto seconds =
+        static_cast<std::uint64_t>(std::max<std::chrono::seconds::rep>(since_epoch.count(), 0));
+    const std::string stamp = core::UtcDateTime::from_unix_seconds(seconds).file_stamp();
+
+    std::string text;
+    for (const tui::Recorded& sample : samples) {
+        text += model_json(sample.model, CommandLines::Omit).render();
+        text += '\n';
+    }
+    for (std::uint32_t attempt = 0; attempt < EXPORT_NAME_ATTEMPTS; ++attempt) {
+        const std::string suffix = attempt == 0 ? std::string{} : std::format("-{}", attempt);
+        const std::string path =
+            std::format("{}/borba-terminal-recording-{}{}.jsonl", directory, stamp, suffix);
+        auto file = PrivateFile::create_new(path);
+        if (!file.has_value()) {
+            if (file.error().code == EEXIST) {
+                continue;
+            }
+            return std::unexpected(ExportError{path, file.error().message()});
+        }
+        if (const auto written = file->write_all(text); !written.has_value()) {
+            return std::unexpected(ExportError{path, written.error().message()});
+        }
+        return path;
+    }
+    return std::unexpected(ExportError{directory, "too many exports in one second"});
 }
 
 std::expected<std::vector<tui::Model>, RecordingError>

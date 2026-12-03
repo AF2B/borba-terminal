@@ -260,6 +260,8 @@ public:
     Progress<PacmanView> pacman;
     std::unordered_map<Tab, Progress<Report>> reports;
     Progress<ContainersView> containers;
+    RecordingView recording;                  ///< what the Recording tab shows
+    std::optional<std::string> history_label; ///< set while the recorded past is shown
     std::optional<std::pair<std::string, std::string>> selected_container; ///< `(runtime, id)`
     std::size_t scroll = 0;
     mutable std::size_t max_scroll = 0; ///< largest useful scroll offset, learned while drawing
@@ -295,6 +297,7 @@ private:
     void jump_to_top();
     void select_position(std::size_t position);
     [[nodiscard]] std::optional<Command> handle_char(char32_t character);
+    [[nodiscard]] std::optional<Command> handle_recording_char(char32_t character);
     [[nodiscard]] std::optional<Command> select_tab(Tab target);
     [[nodiscard]] std::optional<Command> request_reload();
     [[nodiscard]] std::optional<Command> request_containers();

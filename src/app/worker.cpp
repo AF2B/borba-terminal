@@ -202,6 +202,7 @@ tui::Shown<tui::Report> build_report(tui::Tab tab) {
     case tui::Tab::Pacman:
     case tui::Tab::Io:
     case tui::Tab::Containers:
+    case tui::Tab::Recording:
         return std::unexpected(std::format("{} has no on-demand report", tui::tab_label(tab)));
     }
     std::unreachable();

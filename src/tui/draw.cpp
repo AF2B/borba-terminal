@@ -57,6 +57,7 @@ constexpr std::uint16_t HEADER_LOGO_WIDTH = 34;
 constexpr std::size_t COMMAND_TITLE_WIDTH = 8;
 constexpr std::size_t SEPARATOR_WIDTH = 1;
 constexpr std::size_t HINT_PADDING = 2;
+constexpr std::size_t RECORDING_LABEL_WIDTH = 14;
 constexpr std::string_view ALERT_MARK = "⚠ ";
 constexpr std::string_view ALERT_SEPARATOR = " · ";
 constexpr std::uint16_t JOURNAL_MARGIN_X = 4;
@@ -211,8 +212,12 @@ void draw_header(Canvas& canvas, Rect area, const App& app, const Styles& styles
     if (app.replay.has_value()) {
         const std::string position =
             std::to_string(app.replay->first + 1) + "/" + std::to_string(app.replay->second);
-        state = app.is_paused() ? span("  ⏸ replay " + position, styles.danger)
-                                : span("  ▶ replay " + position, styles.accent);
+        if (app.history_label.has_value()) {
+            state = span("  ⏪ HISTORY " + *app.history_label + " " + position, styles.danger);
+        } else {
+            state = app.is_paused() ? span("  ⏸ replay " + position, styles.danger)
+                                    : span("  ▶ replay " + position, styles.accent);
+        }
     } else if (app.is_paused()) {
         state = span("  ⏸ PAUSED", styles.danger);
     }
@@ -1096,6 +1101,76 @@ void draw_io(Canvas& canvas, Rect area, const App& app, const Styles& styles) {
     draw_scrolling(canvas, inner, lines, app, styles);
 }
 
+std::string short_duration(std::chrono::seconds length) {
+    const auto total =
+        static_cast<std::uint64_t>(std::max<std::chrono::seconds::rep>(length.count(), 0));
+    if (total < SECONDS_PER_MINUTE) {
+        return std::format("{}s", total);
+    }
+    return std::format("{}m {:02}s", total / SECONDS_PER_MINUTE, total % SECONDS_PER_MINUTE);
+}
+
+Line recording_row(
+    std::string_view label, std::string value, const Style& style, const Styles& styles) {
+    return Line{{
+        span(core::pad_right(label, RECORDING_LABEL_WIDTH), styles.secondary),
+        span(std::move(value), style),
+    }};
+}
+
+void draw_recording(Canvas& canvas, Rect area, const App& app, const Styles& styles) {
+    panel(app.history_label.has_value() ? "Recording · history" : "Recording", styles)
+        .draw(canvas, area);
+    const Rect inner = Block::inner(area);
+    const RecordingView& view = app.recording;
+    const RecorderSettings& settings = view.settings;
+
+    std::vector<Line> lines;
+    lines.push_back(recording_row(
+        "Recorder",
+        settings.enabled ? "● recording" : "○ off",
+        settings.enabled ? styles.ok : styles.secondary,
+        styles));
+    lines.push_back(recording_row(
+        "Mode",
+        settings.mode == RecorderMode::Rolling
+            ? "rolling: the last " + short_duration(std::chrono::seconds(settings.window_seconds))
+            : "permanent: every sample is also written to a file",
+        styles.base,
+        styles));
+    lines.push_back(recording_row(
+        "Held",
+        std::format(
+            "{} samples · {} back · about {}",
+            view.samples,
+            short_duration(view.span),
+            core::format_bytes(core::Bytes(view.bytes))),
+        styles.base,
+        styles));
+    if (view.file.has_value()) {
+        lines.push_back(recording_row(
+            "Writing to",
+            std::format(
+                "{} ({} of {} MB)",
+                safe(*view.file),
+                core::format_bytes(core::Bytes(view.file_bytes)),
+                settings.max_megabytes),
+            styles.base,
+            styles));
+    }
+    if (view.last_export.has_value()) {
+        lines.push_back(recording_row("Last export", safe(*view.last_export), styles.base, styles));
+    }
+    lines.push_back(Line::plain(""));
+    lines.push_back(
+        Line::styled(
+            "g on/off · m mode · +/- window · e export · Enter back in time", styles.secondary));
+    if (app.history_label.has_value()) {
+        lines.push_back(Line::styled("←/→ step · Esc back to the live screen", styles.accent));
+    }
+    paragraph(canvas, inner, lines, styles.base);
+}
+
 using Hint = std::pair<std::string_view, std::string_view>;
 
 std::vector<Hint> hints_for(Tab tab) {
@@ -1135,6 +1210,15 @@ std::vector<Hint> hints_for(Tab tab) {
             {"l", "logs"},
             {"R", "refresh"},
             {"e", "export"},
+            {",", "alerts"},
+            {"q", "quit"}};
+    case Tab::Recording:
+        return {
+            {"g", "record"},
+            {"m", "mode"},
+            {"+-", "window"},
+            {"e", "export"},
+            {"⏎", "back in time"},
             {",", "alerts"},
             {"q", "quit"}};
     case Tab::Pacman:
@@ -1335,6 +1419,9 @@ void draw(Canvas& canvas, const App& app) {
         break;
     case Tab::Containers:
         draw_containers(canvas, parts[BODY_PART], app, styles);
+        break;
+    case Tab::Recording:
+        draw_recording(canvas, parts[BODY_PART], app, styles);
         break;
     case Tab::Connections:
     case Tab::Boot:

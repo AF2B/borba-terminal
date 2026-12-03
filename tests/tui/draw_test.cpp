@@ -145,5 +145,36 @@ TEST_CASE("draw: the ansi theme renders the same text") {
     CHECK(render(borba) == render(ansi));
 }
 
+TEST_CASE("draw: the Recording tab shows the recorder, what it holds and where it writes") {
+    App app = busy_app();
+    app.tab = Tab::Recording;
+    app.recording.settings.enabled = true;
+    app.recording.settings.mode = RecorderMode::Permanent;
+    app.recording.samples = 42;
+    app.recording.span = std::chrono::seconds(125);
+    app.recording.file = "/state/recording-20260101-000000.jsonl";
+    app.recording.last_export = "/work/borba-terminal-recording-x.jsonl";
+
+    const std::string screen = render(app);
+
+    CHECK(contains(screen, "Recording"));
+    CHECK(contains(screen, "● recording"));
+    CHECK(contains(screen, "permanent"));
+    CHECK(contains(screen, "42 samples"));
+    CHECK(contains(screen, "Writing to"));
+    CHECK(contains(screen, "Last export"));
+}
+
+TEST_CASE("draw: the Recording tab says the recorder is off and the header names the history") {
+    App app = busy_app();
+    app.tab = Tab::Recording;
+    CHECK(contains(render(app), "○ off"));
+
+    app.history_label = "14:32:10 (-12 s)";
+    app.replay = std::pair<std::size_t, std::size_t>{1, 3};
+    CHECK(contains(render(app), "HISTORY"));
+    CHECK(contains(render(app), "14:32:10 (-12 s)"));
+}
+
 } // namespace
 } // namespace borba::tui

@@ -9,9 +9,9 @@ namespace {
 
 TEST_CASE("input: tabs wrap in both directions") {
     CHECK(tab_wrapping(0) == Tab::Processes);
-    CHECK(tab_wrapping(-1) == Tab::Containers);
-    CHECK(tab_wrapping(9) == Tab::Processes);
-    CHECK(tab_wrapping(11) == Tab::Pacman);
+    CHECK(tab_wrapping(-1) == Tab::Recording);
+    CHECK(tab_wrapping(10) == Tab::Processes);
+    CHECK(tab_wrapping(12) == Tab::Pacman);
     CHECK(std::ranges::count_if(ALL_TABS, tab_is_report) == 4);
     for (const Tab tab : ALL_TABS) {
         CHECK(ALL_TABS.at(tab_index(tab)) == tab);

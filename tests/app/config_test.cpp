@@ -231,6 +231,70 @@ TEST_CASE("config: alert values out of range name their field") {
     CHECK_FALSE(parse_config("[alerts]\ncolour = 1", TEST_PATH).has_value());
 }
 
+TEST_CASE("config: the recorder is off by default with a three minute window") {
+    const Settings none = settings_of(FileConfig{});
+    CHECK_FALSE(none.recorder.enabled);
+    CHECK(none.recorder.mode == tui::RecorderMode::Rolling);
+    CHECK(none.recorder.window_seconds == 180);
+    CHECK(none.recorder.max_megabytes == 256);
+    CHECK(none.recorder.kept_processes == 40);
+}
+
+TEST_CASE("config: the recorder keys are read and checked") {
+    const Settings custom = settings_of(file(
+        "[recorder]\nenabled = true\nmode = \"permanent\"\nwindow_seconds = 600\n"
+        "max_megabytes = 64\ntop_processes = 20\n"));
+    CHECK(custom.recorder.enabled);
+    CHECK(custom.recorder.mode == tui::RecorderMode::Permanent);
+    CHECK(custom.recorder.window_seconds == 600);
+    CHECK(custom.recorder.max_megabytes == 64);
+    CHECK(custom.recorder.kept_processes == 20);
+
+    CHECK(out_of_range_field(file("[recorder]\nwindow_seconds = 29")) == "recorder.window_seconds");
+    CHECK(out_of_range_field(file("[recorder]\nmax_megabytes = 0")) == "recorder.max_megabytes");
+    CHECK(out_of_range_field(file("[recorder]\ntop_processes = 201")) == "recorder.top_processes");
+    CHECK_FALSE(parse_config("[recorder]\nmode = \"forever\"", TEST_PATH).has_value());
+    CHECK_FALSE(parse_config("[recorder]\nenabled = 1", TEST_PATH).has_value());
+    CHECK_FALSE(parse_config("[recorder]\ncolour = 1", TEST_PATH).has_value());
+    CHECK_FALSE(parse_config("recorder = 1", TEST_PATH).has_value());
+}
+
+TEST_CASE("config: recorder settings are kept without losing the alert settings, and back") {
+    const TempTree tree;
+    const std::string path = (tree.root() / "settings.toml").string();
+    tui::AlertSettings alerts;
+    alerts.thresholds = tui::AlertThresholds::from_percent(70, 90, 90, 20, 85);
+    tui::RecorderSettings recorder;
+    recorder.enabled = true;
+    recorder.mode = tui::RecorderMode::Permanent;
+    recorder.window_seconds = 90;
+
+    REQUIRE(save_alert_settings(path, alerts).has_value());
+    REQUIRE(save_recorder_settings(path, recorder).has_value());
+    auto loaded = load_config(path);
+    REQUIRE(loaded.has_value());
+    CHECK(settings_of(*loaded).alerts == alerts);
+    CHECK(settings_of(*loaded).recorder == recorder);
+
+    recorder.enabled = false;
+    REQUIRE(save_recorder_settings(path, recorder).has_value());
+    tui::AlertSettings other = alerts;
+    other.cooldown_seconds = 5;
+    REQUIRE(save_alert_settings(path, other).has_value());
+    loaded = load_config(path);
+    REQUIRE(loaded.has_value());
+    CHECK(settings_of(*loaded).alerts == other);
+    CHECK(settings_of(*loaded).recorder == recorder);
+}
+
+TEST_CASE("config: what the recorder adjusted on screen wins over the file, key by key") {
+    const FileConfig written = file("[recorder]\nenabled = false\nwindow_seconds = 300\n");
+    const FileConfig adjusted = file("[recorder]\nenabled = true\n");
+    const Settings merged = settings_of(merge_config(written, adjusted));
+    CHECK(merged.recorder.enabled);
+    CHECK(merged.recorder.window_seconds == 300);
+}
+
 TEST_CASE("config: the path follows XDG, then home") {
     CHECK(default_path("/xdg", "/home/a") == "/xdg/borba-terminal/config.toml");
     CHECK(default_path(std::nullopt, "/home/a") == "/home/a/.config/borba-terminal/config.toml");

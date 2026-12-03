@@ -83,6 +83,20 @@ public:
         return std::optional<bool>{flag->get()};
     }
 
+    [[nodiscard]] std::expected<std::optional<std::string>, ConfigError>
+    text(std::string_view key) {
+        known_.push_back(key);
+        const toml::node* node = table_.get().get(key);
+        if (node == nullptr) {
+            return std::optional<std::string>{};
+        }
+        const toml::value<std::string>* value = node->as_string();
+        if (value == nullptr) {
+            return std::unexpected(wrong_type(key, *node, "text"));
+        }
+        return std::optional<std::string>{value->get()};
+    }
+
     [[nodiscard]] std::expected<std::optional<ThemeName>, ConfigError> theme(std::string_view key) {
         known_.push_back(key);
         const toml::node* node = table_.get().get(key);
@@ -204,6 +218,47 @@ read_alerts(const toml::table& table, std::string_view path) {
     return alerts;
 }
 
+std::expected<RecorderFile, ConfigError>
+read_recorder(const toml::table& table, std::string_view path) {
+    TableReader reader(table, path, "recorder.");
+    RecorderFile recorder;
+    const auto enabled = reader.boolean("enabled");
+    const auto window = reader.unsigned_number("window_seconds");
+    const auto megabytes = reader.unsigned_number("max_megabytes");
+    const auto top = reader.unsigned_number("top_processes");
+    const auto mode_text = reader.text("mode");
+    if (!enabled.has_value()) {
+        return std::unexpected(enabled.error());
+    }
+    if (!window.has_value()) {
+        return std::unexpected(window.error());
+    }
+    if (!megabytes.has_value()) {
+        return std::unexpected(megabytes.error());
+    }
+    if (!top.has_value()) {
+        return std::unexpected(top.error());
+    }
+    if (!mode_text.has_value()) {
+        return std::unexpected(mode_text.error());
+    }
+    if (const auto unknown = reader.unknown_key()) {
+        return std::unexpected(*unknown);
+    }
+    recorder.enabled = *enabled;
+    recorder.window_seconds = *window;
+    recorder.max_megabytes = *megabytes;
+    recorder.top_processes = *top;
+    if (mode_text->has_value()) {
+        recorder.mode = tui::recorder_mode_from_name(**mode_text);
+        if (!recorder.mode.has_value()) {
+            return std::unexpected(
+                parse_failure(path, "`recorder.mode` must be \"rolling\" or \"permanent\""));
+        }
+    }
+    return recorder;
+}
+
 std::expected<std::uint64_t, ConfigError>
 within(std::string_view field, std::uint64_t value, std::uint64_t min, std::uint64_t max) {
     if (value >= min && value <= max) {
@@ -266,6 +321,39 @@ resolve_alerts(const std::optional<AlertsFile>& file) {
         .cooldown_seconds = static_cast<std::uint32_t>(*cooldown),
         .notify = alerts.notify.value_or(false),
         .command = alerts.on_alert.value_or(std::vector<std::string>{}),
+    };
+}
+
+std::expected<tui::RecorderSettings, ConfigError>
+resolve_recorder(const std::optional<RecorderFile>& file) {
+    const RecorderFile none;
+    const RecorderFile& recorder = file.has_value() ? *file : none;
+    const auto window = within(
+        "recorder.window_seconds",
+        recorder.window_seconds.value_or(tui::DEFAULT_WINDOW_SECONDS),
+        tui::MIN_WINDOW_SECONDS,
+        tui::MAX_WINDOW_SECONDS);
+    const auto megabytes = within(
+        "recorder.max_megabytes",
+        recorder.max_megabytes.value_or(tui::DEFAULT_RECORDING_MEGABYTES),
+        tui::MIN_RECORDING_MEGABYTES,
+        tui::MAX_RECORDING_MEGABYTES);
+    const auto top = within(
+        "recorder.top_processes",
+        recorder.top_processes.value_or(tui::DEFAULT_KEPT_PROCESSES),
+        tui::MIN_KEPT_PROCESSES,
+        tui::MAX_KEPT_PROCESSES);
+    for (const auto* checked : {&window, &megabytes, &top}) {
+        if (!checked->has_value()) {
+            return std::unexpected(checked->error());
+        }
+    }
+    return tui::RecorderSettings{
+        .enabled = recorder.enabled.value_or(false),
+        .mode = recorder.mode.value_or(tui::RecorderMode::Rolling),
+        .window_seconds = static_cast<std::uint32_t>(*window),
+        .max_megabytes = static_cast<std::uint32_t>(*megabytes),
+        .kept_processes = static_cast<std::uint32_t>(*top),
     };
 }
 
@@ -358,6 +446,19 @@ FileConfig merge_config(const FileConfig& base, const FileConfig& overlay) {
     merged.show_package = pick(base.show_package, overlay.show_package);
     merged.mouse = pick(base.mouse, overlay.mouse);
     merged.history = pick(base.history, overlay.history);
+    if (base.recorder.has_value() || overlay.recorder.has_value()) {
+        const RecorderFile none_recorder;
+        const RecorderFile& lower = base.recorder.has_value() ? *base.recorder : none_recorder;
+        const RecorderFile& upper =
+            overlay.recorder.has_value() ? *overlay.recorder : none_recorder;
+        RecorderFile recorder;
+        recorder.enabled = pick(lower.enabled, upper.enabled);
+        recorder.mode = pick(lower.mode, upper.mode);
+        recorder.window_seconds = pick(lower.window_seconds, upper.window_seconds);
+        recorder.max_megabytes = pick(lower.max_megabytes, upper.max_megabytes);
+        recorder.top_processes = pick(lower.top_processes, upper.top_processes);
+        merged.recorder = recorder;
+    }
     if (!base.alerts.has_value() && !overlay.alerts.has_value()) {
         return merged;
     }
@@ -389,11 +490,8 @@ AlertsFile alerts_file_of(const tui::AlertSettings& settings) {
     return file;
 }
 
-std::expected<void, ConfigError>
-write_alerts_file(const std::string& path, const AlertsFile& file) {
-    const auto failed = [&path](int code) {
-        return std::unexpected(ConfigError{config_error::Read{path, sources::IoFailure{code}}});
-    };
+/// The `[alerts]` table of the state file.
+toml::table alerts_table_of(const AlertsFile& file) {
     toml::table alerts;
     const auto put = [&alerts](std::string_view key, const std::optional<std::uint64_t>& value) {
         if (value.has_value()) {
@@ -417,10 +515,44 @@ write_alerts_file(const std::string& path, const AlertsFile& file) {
         }
         alerts.insert_or_assign("on_alert", std::move(command));
     }
+    return alerts;
+}
+
+/// The `[recorder]` table of the state file.
+toml::table recorder_table_of(const RecorderFile& file) {
+    toml::table recorder;
+    const auto put = [&recorder](std::string_view key, const std::optional<std::uint64_t>& value) {
+        if (value.has_value()) {
+            recorder.insert_or_assign(std::string(key), static_cast<std::int64_t>(*value));
+        }
+    };
+    if (file.enabled.has_value()) {
+        recorder.insert_or_assign("enabled", *file.enabled);
+    }
+    if (file.mode.has_value()) {
+        recorder.insert_or_assign("mode", std::string(tui::recorder_mode_name(*file.mode)));
+    }
+    put("window_seconds", file.window_seconds);
+    put("max_megabytes", file.max_megabytes);
+    put("top_processes", file.top_processes);
+    return recorder;
+}
+
+/// Writes the `[alerts]` and `[recorder]` tables of `state` to `path`, replacing the file.
+std::expected<void, ConfigError>
+write_state_file(const std::string& path, const FileConfig& state) {
+    const auto failed = [&path](int code) {
+        return std::unexpected(ConfigError{config_error::Read{path, sources::IoFailure{code}}});
+    };
     toml::table root;
-    root.insert_or_assign("alerts", std::move(alerts));
+    if (state.alerts.has_value()) {
+        root.insert_or_assign("alerts", alerts_table_of(*state.alerts));
+    }
+    if (state.recorder.has_value()) {
+        root.insert_or_assign("recorder", recorder_table_of(*state.recorder));
+    }
     std::ostringstream text;
-    text << "# Written by borbaterminal when alerts are adjusted; it overrides config.toml.\n"
+    text << "# Written by borbaterminal when settings are adjusted; it overrides config.toml.\n"
          << root << '\n';
 
     const std::filesystem::path target(path);
@@ -483,7 +615,28 @@ void put_alert_field(AlertsFile& file, tui::AlertField field, const tui::AlertSe
 
 std::expected<void, ConfigError>
 save_alert_settings(const std::string& path, const tui::AlertSettings& settings) {
-    return write_alerts_file(path, alerts_file_of(settings));
+    auto kept = load_config(path);
+    if (!kept.has_value()) {
+        return std::unexpected(kept.error());
+    }
+    kept->alerts = alerts_file_of(settings);
+    return write_state_file(path, *kept);
+}
+
+std::expected<void, ConfigError>
+save_recorder_settings(const std::string& path, const tui::RecorderSettings& settings) {
+    auto kept = load_config(path);
+    if (!kept.has_value()) {
+        return std::unexpected(kept.error());
+    }
+    RecorderFile recorder;
+    recorder.enabled = settings.enabled;
+    recorder.mode = settings.mode;
+    recorder.window_seconds = settings.window_seconds;
+    recorder.max_megabytes = settings.max_megabytes;
+    recorder.top_processes = settings.kept_processes;
+    kept->recorder = recorder;
+    return write_state_file(path, *kept);
 }
 
 std::expected<void, ConfigError> save_alert_field(
@@ -494,7 +647,8 @@ std::expected<void, ConfigError> save_alert_field(
     }
     AlertsFile alerts = kept->alerts.value_or(AlertsFile{});
     put_alert_field(alerts, field, settings);
-    return write_alerts_file(path, alerts);
+    kept->alerts = alerts;
+    return write_state_file(path, *kept);
 }
 
 std::expected<FileConfig, ConfigError> parse_config(std::string_view text, std::string_view path) {
@@ -519,6 +673,7 @@ std::expected<FileConfig, ConfigError> parse_config(std::string_view text, std::
     const auto mouse = reader.boolean("mouse");
     const auto history = reader.unsigned_number("history");
     const toml::table* alerts_table = reader.subtable("alerts");
+    const toml::table* recorder_table = reader.subtable("recorder");
 
     if (!number.has_value()) {
         return std::unexpected(number.error());
@@ -541,6 +696,9 @@ std::expected<FileConfig, ConfigError> parse_config(std::string_view text, std::
     if (reader.has("alerts") && alerts_table == nullptr) {
         return std::unexpected(parse_failure(path, "`alerts` must be a table"));
     }
+    if (reader.has("recorder") && recorder_table == nullptr) {
+        return std::unexpected(parse_failure(path, "`recorder` must be a table"));
+    }
     if (const auto unknown = reader.unknown_key()) {
         return std::unexpected(*unknown);
     }
@@ -556,6 +714,13 @@ std::expected<FileConfig, ConfigError> parse_config(std::string_view text, std::
             return std::unexpected(alerts.error());
         }
         config.alerts = *alerts;
+    }
+    if (recorder_table != nullptr) {
+        auto recorder = read_recorder(*recorder_table, path);
+        if (!recorder.has_value()) {
+            return std::unexpected(recorder.error());
+        }
+        config.recorder = *recorder;
     }
     return config;
 }
@@ -591,6 +756,10 @@ resolve_settings(const FileConfig& file, const Overrides& overrides) {
     if (!alerts.has_value()) {
         return std::unexpected(alerts.error());
     }
+    const auto recorder = resolve_recorder(file.recorder);
+    if (!recorder.has_value()) {
+        return std::unexpected(recorder.error());
+    }
 
     const std::optional<ThemeName> theme = overrides.theme.or_else([&file] { return file.theme; });
     return Settings{
@@ -602,6 +771,7 @@ resolve_settings(const FileConfig& file, const Overrides& overrides) {
         .mouse = !overrides.no_mouse && file.mouse.value_or(true),
         .history_len = static_cast<std::size_t>(*history),
         .alerts = *alerts,
+        .recorder = *recorder,
         .state_file = std::nullopt,
     };
 }
