@@ -12,13 +12,14 @@
 #include <vector>
 
 #include "borba/core/bytes.hpp"
-#include "features/cgroups/cgroup.hpp"
 #include "borba/core/cpu.hpp"
 #include "borba/core/io_stats.hpp"
 #include "borba/core/memory.hpp"
 #include "borba/core/process.hpp"
 #include "borba/core/services.hpp"
 #include "borba/core/tree.hpp"
+
+#include "features/cgroups/cgroup.hpp"
 
 namespace borba::tui {
 
