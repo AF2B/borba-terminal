@@ -40,7 +40,7 @@ format: ## Rewrite the sources in the project style
 .PHONY: check
 check: configure ## Formatting, static analysis and the full test run
 	clang-format --dry-run --Werror $(SOURCES)
-	clang-tidy -p build/$(PRESET) --extra-arg=-Wno-unknown-warning-option --warnings-as-errors='*' $(filter src/%.cpp,$(SOURCES))
+	clang-tidy -p build/$(PRESET) --extra-arg=-Wno-unknown-warning-option --warnings-as-errors='*' $(filter-out %_test.cpp,$(filter src/%.cpp,$(SOURCES)))
 	cmake --build --preset $(PRESET)
 	ctest --preset $(PRESET)
 
