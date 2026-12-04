@@ -102,8 +102,9 @@ TEST_CASE("cgroups: the real machine reads when cgroup v2 is mounted") {
         SUCCEED("cgroup v2 is not mounted here");
         return;
     }
-    CHECK(std::ranges::any_of(*read, [](const CgroupCounters& cgroup) {
-        return cgroup.kind == core::CgroupKind::Slice;
+    // A container may expose a cgroup tree with no slice in it, so only the shape is checked.
+    CHECK(std::ranges::all_of(*read, [](const CgroupCounters& cgroup) {
+        return !cgroup.name.empty() && !cgroup.path.empty();
     }));
 }
 
