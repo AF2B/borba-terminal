@@ -155,6 +155,7 @@ std::vector<tui::ProcessRow> ModelBuilder::process_rows(
                 .threads = sample.threads(),
                 .unit = statics.unit(),
                 .package = statics.package(),
+                .app = statics.app(),
                 .command = statics.command(),
             });
     }

@@ -216,6 +216,10 @@ Field<tui::ProcessRow> process_of(const Json& json) {
     const auto threads = narrow<std::uint32_t>(json, "threads");
     const auto unit = text_of(json, "unit");
     const auto package = text_of(json, "package");
+    // Recordings made before the APP column have no name; the program name stands in.
+    const Json* const app_member = json.get("app");
+    const std::optional<std::string_view> app_text =
+        app_member == nullptr ? std::nullopt : app_member->as_str();
     if (!name.has_value()) {
         return failed(name);
     }
@@ -282,6 +286,7 @@ Field<tui::ProcessRow> process_of(const Json& json) {
         .threads = core::ThreadCount(*threads),
         .unit = std::string(*unit),
         .package = std::string(*package),
+        .app = std::string(app_text.value_or(*name)),
         .command = std::string(recorded.value_or(*name)),
     };
 }

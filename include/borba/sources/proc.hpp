@@ -155,7 +155,12 @@ public:
     /// @param root directory holding `stat` and one numeric directory per process
     /// @param users names to show instead of numeric UIDs
     /// @param owners package that owns each executable
-    ProcCollector(std::filesystem::path root, core::UserTable users, FileOwners owners);
+    /// @param apps friendly names of the applications
+    ProcCollector(
+        std::filesystem::path root,
+        core::UserTable users,
+        FileOwners owners,
+        core::AppCatalog apps);
 
     /// Collector over the real `/proc`, with `/etc/passwd` and the pacman database loaded.
     ///

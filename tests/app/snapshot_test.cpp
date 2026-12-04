@@ -27,6 +27,7 @@ tui::ProcessRow process(std::string_view command) {
         .threads = sample->threads(),
         .unit = "app.scope",
         .package = "pkg",
+        .app = "Tool App",
         .command = std::string(command),
     };
 }
@@ -64,6 +65,7 @@ TEST_CASE("snapshot: process fields use plain units") {
     CHECK(text.contains(R"("cpu_permille":250)"));
     CHECK(text.contains(R"("memory_bytes":4096)"));
     CHECK(text.contains(R"("state":"S")"));
+    CHECK(text.contains(R"("app":"Tool App")"));
 }
 
 TEST_CASE("snapshot: hostile text is escaped") {

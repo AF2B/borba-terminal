@@ -15,12 +15,14 @@
 #include "borba/core/process.hpp"
 #include "borba/sources/owners.hpp"
 
+#include "features/apps/desktop.hpp"
+
 namespace borba::sources {
 
 /// Shown where a fact does not exist (a kernel thread has no unit, executable or package).
 inline constexpr std::string_view NOT_AVAILABLE = "—";
 
-/// Owner, unit, package and command line of a process.
+/// Owner, unit, package, friendly name and command line of a process.
 ///
 /// The command line often carries passwords, tokens and personal data, so `redacted()` is the
 /// only printable form and it leaves the command line out.
@@ -31,11 +33,18 @@ public:
     /// @param user name of the owning user, or the numeric UID when the name is unknown
     /// @param unit systemd unit (service or scope), or `NOT_AVAILABLE`
     /// @param package package that owns the executable, or `NOT_AVAILABLE`
+    /// @param app name a person would give the program (`Brave`)
     /// @param command full command line, or `[name]` for kernel threads
-    ProcessStatics(std::string user, std::string unit, std::string package, std::string command)
+    ProcessStatics(
+        std::string user,
+        std::string unit,
+        std::string package,
+        std::string app,
+        std::string command)
         : user_(std::move(user))
         , unit_(std::move(unit))
         , package_(std::move(package))
+        , app_(std::move(app))
         , command_(std::move(command)) {}
 
     /// Name of the owning user, or the numeric UID when the name is unknown.
@@ -53,6 +62,12 @@ public:
         return package_;
     }
 
+    /// The name a person would give the program: the menu name when a `.desktop` file knows it
+    /// (`Brave`), otherwise the executable's name.
+    [[nodiscard]] const std::string& app() const noexcept {
+        return app_;
+    }
+
     /// Full command line, or `[name]` for kernel threads.
     [[nodiscard]] const std::string& command() const noexcept {
         return command_;
@@ -67,6 +82,7 @@ private:
     std::string user_;
     std::string unit_;
     std::string package_;
+    std::string app_;
     std::string command_;
 };
 
@@ -77,9 +93,11 @@ public:
     ///
     /// @param users names to show instead of numeric UIDs
     /// @param owners package that owns each executable
-    StaticsResolver(core::UserTable users, FileOwners owners)
+    /// @param apps friendly names of the applications
+    StaticsResolver(core::UserTable users, FileOwners owners, core::AppCatalog apps)
         : users_(std::move(users))
-        , owners_(std::move(owners)) {}
+        , owners_(std::move(owners))
+        , apps_(std::move(apps)) {}
 
     /// Starts a scan: entries not touched before `end_scan` are dropped.
     void begin_scan() noexcept {
@@ -113,6 +131,7 @@ private:
 
     core::UserTable users_;
     FileOwners owners_;
+    core::AppCatalog apps_;
     std::unordered_map<core::ProcessId, Cached> cache_;
     std::uint64_t generation_ = 0;
 };

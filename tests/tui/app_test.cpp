@@ -998,5 +998,16 @@ TEST_CASE("app: exporting the Cgroups tab writes the rows in the order they are 
     CHECK(content->rows.front().name == "high.service");
 }
 
+TEST_CASE("app: the filter finds a process by the name of its application") {
+    ProcessRow browser = row(10, 0, 5, "/opt/brave-bin/chrome_crashpad_handler --monitor-self");
+    browser.app = "Brave";
+    App app = app_with({browser, row(11, 0, 5, "compiler")});
+
+    (void)app.handle_key(key(U'/'));
+    type(app, "brave");
+
+    CHECK(pids(app) == std::vector<std::uint32_t>{10});
+}
+
 } // namespace
 } // namespace borba::tui

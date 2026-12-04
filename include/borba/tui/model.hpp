@@ -43,6 +43,7 @@ struct ProcessRow {
     core::ThreadCount threads; ///< number of threads
     std::string unit;          ///< systemd unit that runs the process
     std::string package;       ///< package that owns the executable
+    std::string app = {};      ///< the name a person would give the program (`Brave`)
     std::string command;       ///< full command line
 
     /// Text safe for logs: every field except the command line.

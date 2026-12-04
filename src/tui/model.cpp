@@ -11,8 +11,8 @@ constexpr std::string_view REDACTED = "<redacted>";
 
 std::string ProcessRow::redacted() const {
     return "ProcessRow { pid: " + std::to_string(pid.get()) + ", user: " + user +
-           ", unit: " + unit + ", package: " + package + ", command: " + std::string(REDACTED) +
-           " }";
+           ", unit: " + unit + ", package: " + package + ", app: " + app +
+           ", command: " + std::string(REDACTED) + " }";
 }
 
 Model Model::empty(std::size_t history_len) {
