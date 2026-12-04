@@ -1,6 +1,6 @@
 #include <catch2/catch_test_macros.hpp>
 
-#include "borba/tui/cgroups.hpp"
+#include "features/cgroups/view.hpp"
 
 namespace borba::tui {
 namespace {

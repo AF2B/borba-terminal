@@ -10,8 +10,9 @@
 #include <vector>
 
 #include "borba/core/bytes.hpp"
-#include "borba/core/cgroup.hpp"
 #include "borba/sources/error.hpp"
+
+#include "features/cgroups/cgroup.hpp"
 
 namespace borba::sources {
 

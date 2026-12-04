@@ -6,7 +6,10 @@
 #include <utility>
 
 #include "borba/core/text.hpp"
+#include "borba/tui/draw_kit.hpp"
 #include "borba/tui/widgets.hpp"
+
+#include "features/cgroups/screen.hpp"
 
 #ifndef BORBA_TERMINAL_VERSION
 #define BORBA_TERMINAL_VERSION "0.0.0"
@@ -27,7 +30,6 @@ constexpr std::uint16_t FULL_PERCENT = 100;
 constexpr std::uint16_t DIALOG_WIDTH = 62;
 constexpr std::size_t NARROW_WIDTH = 100;
 constexpr std::size_t WIDE_WIDTH = 120;
-constexpr std::string_view NOT_AVAILABLE = "n/a";
 constexpr std::uint64_t SECONDS_PER_MINUTE = 60;
 constexpr std::uint64_t SECONDS_PER_HOUR = 3'600;
 constexpr std::uint64_t SECONDS_PER_DAY = 86'400;
@@ -36,8 +38,6 @@ constexpr std::size_t NET_SPARK_WIDTH = 30;
 constexpr std::size_t PID_WIDTH = 7;
 constexpr std::size_t USER_WIDTH = 10;
 constexpr std::size_t STATE_WIDTH = 2;
-constexpr std::size_t CPU_WIDTH = 6;
-constexpr std::size_t MEMORY_WIDTH = 7;
 constexpr std::size_t THREADS_WIDTH = 4;
 constexpr std::size_t UNIT_WIDTH = 26;
 constexpr std::size_t PACKAGE_WIDTH = 16;
@@ -51,18 +51,12 @@ constexpr std::size_t CONTAINER_STATUS_WIDTH = 26;
 constexpr std::size_t MOUNT_WIDTH = 16;
 constexpr std::size_t FS_TYPE_WIDTH = 6;
 constexpr std::size_t INTERFACE_WIDTH = 12;
-constexpr std::size_t RATE_WIDTH = 10;
 constexpr std::uint16_t HEADER_INFO_WIDTH = 48;
 constexpr std::uint16_t HEADER_LOGO_WIDTH = 34;
 constexpr std::size_t COMMAND_TITLE_WIDTH = 8;
 constexpr std::size_t SEPARATOR_WIDTH = 1;
 constexpr std::size_t HINT_PADDING = 2;
 constexpr std::size_t RECORDING_LABEL_WIDTH = 14;
-constexpr std::size_t CGROUP_NAME_WIDTH = 46;
-constexpr std::size_t CGROUP_PROCESSES_WIDTH = 6;
-constexpr std::size_t CGROUP_INDENT = 2;
-constexpr std::string_view NO_CGROUPS =
-    "no cgroup data: this needs cgroup v2 mounted at /sys/fs/cgroup";
 constexpr std::string_view ALERT_MARK = "⚠ ";
 constexpr std::string_view ALERT_SEPARATOR = " · ";
 constexpr std::uint16_t JOURNAL_MARGIN_X = 4;
@@ -93,79 +87,12 @@ constexpr std::size_t BODY_PART = 3;
 constexpr std::size_t STATUS_PART = 4;
 constexpr std::uint16_t HALF = 2;
 
-/// The colors and weights the screens use.
-struct Styles {
-    Style base;
-    Style secondary;
-    Style accent;
-    Style border;
-    Style danger;
-    Style ok;
-    Style selected;
-    Style strong;
-
-    [[nodiscard]] static Styles of(const Theme& theme) {
-        const Style base = Style{}.with_fg(theme.foreground).with_bg(theme.background);
-        return {
-            .base = base,
-            .secondary = base.with_fg(theme.secondary),
-            .accent = base.with_fg(theme.accent),
-            .border = base.with_fg(theme.border),
-            .danger = base.with_fg(theme.danger),
-            .ok = base.with_fg(theme.ok),
-            .selected =
-                Style{}.with_fg(theme.selected_foreground).with_bg(theme.selected_background),
-            .strong = base.bold(),
-        };
-    }
-
-    [[nodiscard]] Style heat(Heat heat) const noexcept {
-        switch (heat) {
-        case Heat::Normal:
-            return base;
-        case Heat::Busy:
-            return accent;
-        case Heat::Hot:
-            return danger;
-        }
-        std::unreachable();
-    }
-
-    [[nodiscard]] Style bar(Heat heat) const noexcept {
-        return heat == Heat::Hot ? danger : accent;
-    }
-};
-
-Span span(std::string text, const Style& style) {
-    return Span::styled(std::move(text), style);
-}
-
 std::uint16_t to_u16(std::size_t value) noexcept {
     return static_cast<std::uint16_t>(std::min<std::size_t>(value, UINT16_MAX));
 }
 
 std::size_t width_of(Rect area) noexcept {
     return area.width;
-}
-
-/// Paints `area` with `base`, then draws `lines` from `first_line` down.
-void paragraph(
-    Canvas& canvas,
-    Rect area,
-    const std::vector<Line>& lines,
-    const Style& base,
-    std::size_t first_line = 0) {
-    canvas.paint(area, base);
-    canvas.draw_lines(area, lines, first_line);
-}
-
-Block panel(std::string_view title, const Styles& styles) {
-    return Block{
-        .title = " " + core::to_upper_ascii(title) + " ",
-        .border = styles.border,
-        .title_style = styles.accent,
-        .fill = styles.base,
-    };
 }
 
 std::size_t top_height(const Model& model) {
@@ -836,18 +763,6 @@ std::vector<Line> pacman_lines(const PacmanView& view, const Styles& styles) {
     return lines;
 }
 
-void draw_scrolling(
-    Canvas& canvas,
-    Rect area,
-    const std::vector<Line>& lines,
-    const App& app,
-    const Styles& styles) {
-    const std::size_t height = area.height;
-    const std::size_t max_scroll = lines.size() > height ? lines.size() - height : 0;
-    app.max_scroll = max_scroll;
-    paragraph(canvas, area, lines, styles.base, std::min(app.scroll, max_scroll));
-}
-
 void draw_pacman(Canvas& canvas, Rect area, const App& app, const Styles& styles) {
     panel(app.is_pacman_loading() ? "Pacman · loading…" : "Pacman", styles).draw(canvas, area);
     const Rect inner = Block::inner(area);
@@ -1031,10 +946,6 @@ void draw_containers(Canvas& canvas, Rect area, const App& app, const Styles& st
     paragraph(canvas, inner, lines, styles.base);
 }
 
-std::string rate_text(const std::optional<core::BytesPerSecond>& rate) {
-    return rate.has_value() ? core::format_rate(*rate) : std::string(NOT_AVAILABLE);
-}
-
 std::vector<std::uint64_t> history_of(const core::History<std::uint64_t>& history) {
     return {history.values().begin(), history.values().end()};
 }
@@ -1122,65 +1033,6 @@ void draw_io(Canvas& canvas, Rect area, const App& app, const Styles& styles) {
             lines.end(),
             std::make_move_iterator(part.begin()),
             std::make_move_iterator(part.end()));
-    }
-    draw_scrolling(canvas, inner, lines, app, styles);
-}
-
-std::string cgroup_cell(const std::optional<core::Bytes>& amount) {
-    return amount.has_value() ? core::format_bytes(*amount) : std::string(NOT_AVAILABLE);
-}
-
-Line cgroup_line(const CgroupRow& row, CgroupView view, const Styles& styles) {
-    const std::string indent =
-        view == CgroupView::Slices ? std::string(row.depth * CGROUP_INDENT, ' ') : std::string{};
-    const std::string cpu =
-        row.cpu.has_value() ? core::format_permille(*row.cpu) + "%" : std::string(NOT_AVAILABLE);
-    const std::string processes =
-        row.processes.has_value() ? std::to_string(*row.processes) : std::string(NOT_AVAILABLE);
-    const Style& name_style = row.kind == core::CgroupKind::Slice ? styles.accent : styles.base;
-    return Line{{
-        span("  " + fit(indent + safe(row.name), CGROUP_NAME_WIDTH), name_style),
-        span(
-            " " + core::pad_left(cpu, CPU_WIDTH + 1) + " " +
-                core::pad_left(cgroup_cell(row.memory), MEMORY_WIDTH + 1) + " " +
-                core::pad_left(rate_text(row.read), RATE_WIDTH) + " " +
-                core::pad_left(rate_text(row.written), RATE_WIDTH) + " " +
-                core::pad_left(processes, CGROUP_PROCESSES_WIDTH),
-            styles.base),
-    }};
-}
-
-void draw_cgroups(Canvas& canvas, Rect area, const App& app, const Styles& styles) {
-    const std::vector<const CgroupRow*> rows =
-        visible_cgroups(app.model, app.cgroup_view, app.cgroup_sort);
-    const std::string order = app.cgroup_view == CgroupView::Units
-                                  ? " · by " + std::string(cgroup_sort_name(app.cgroup_sort))
-                                  : std::string{" · tree"};
-    panel(
-        "Cgroups · " + std::string(cgroup_view_name(app.cgroup_view)) + order +
-            " · v switches view",
-        styles)
-        .draw(canvas, area);
-    const Rect inner = Block::inner(area);
-
-    std::vector<Line> lines;
-    if (app.model.cgroups.empty()) {
-        lines.push_back(Line::styled(std::string(NO_CGROUPS), styles.secondary));
-    } else {
-        lines.push_back(
-            Line::styled(
-                "  " +
-                    fit(app.cgroup_view == CgroupView::Units ? "UNIT" : "SLICE",
-                        CGROUP_NAME_WIDTH) +
-                    " " + core::pad_left("CPU", CPU_WIDTH + 1) + " " +
-                    core::pad_left("MEMORY", MEMORY_WIDTH + 1) + " " +
-                    core::pad_left("READ/s", RATE_WIDTH) + " " +
-                    core::pad_left("WRITE/s", RATE_WIDTH) + " " +
-                    core::pad_left("PROCS", CGROUP_PROCESSES_WIDTH),
-                styles.accent));
-        for (const CgroupRow* row : rows) {
-            lines.push_back(cgroup_line(*row, app.cgroup_view, styles));
-        }
     }
     draw_scrolling(canvas, inner, lines, app, styles);
 }

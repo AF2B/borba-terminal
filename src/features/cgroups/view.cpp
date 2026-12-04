@@ -1,4 +1,4 @@
-#include "borba/tui/cgroups.hpp"
+#include "features/cgroups/view.hpp"
 
 #include <algorithm>
 #include <utility>
