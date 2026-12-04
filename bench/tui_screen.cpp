@@ -33,6 +33,7 @@ Model busy_model() {
                 .threads = sample->threads(),
                 .unit = "app.scope",
                 .package = "pkg",
+                .app = {},
                 .command = "/usr/bin/task --flag " + std::to_string(pid),
             });
     }

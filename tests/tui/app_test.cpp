@@ -27,6 +27,7 @@ ProcessRow row(std::uint32_t pid, std::uint32_t parent, std::uint64_t cpu, std::
         .threads = sample->threads(),
         .unit = "app.scope",
         .package = "pkg",
+        .app = {},
         .command = std::string(text),
     };
 }
