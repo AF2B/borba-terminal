@@ -10,7 +10,7 @@ One screen for processes, systemd services, pacman, sockets, boot time, the syst
 
 | Tab | Content |
 |---|---|
-| Processes | CPU, memory, threads, owner, systemd unit, owning package, full command line. Sort, filter, tree view, signals, renice (priority), CPU affinity. `Enter` opens everything known about the process: files, sockets, limits, memory. |
+| Processes | CPU, memory, threads, owner, the application name (`Brave`, not a pile of helper processes), systemd unit, owning package, full command line. Sort, filter, tree view, signals, renice (priority), CPU affinity. `Enter` opens everything known about the process: files, sockets, limits, memory. |
 | Services | systemd units with failures first, the journal of the selected unit, start / stop / restart. |
 | Pacman | Pending upgrades (fresh with `checkupdates`, otherwise from the local database), AUR upgrades for every `yay` or `paru` installed, orphans, running versus installed kernel, leftover `.pacnew` files, processes using replaced libraries. `u` chooses what to update; `D` opens the Update Doctor. |
 | Network · Disk | Throughput per interface and disk, fill level of each filesystem. |
@@ -28,7 +28,7 @@ The top of the screen always shows per-core CPU, memory, swap, pressure stall (P
 
 | Feature | What it does | How to use it |
 |---|---|---|
-| Process table | CPU, memory, threads, owner, unit, owning package, command line | Processes tab (`1`) |
+| Process table | CPU, memory, threads, owner, application name, unit, owning package, command line | Processes tab (`1`); the `APP` column shows from 100 columns wide, and `/` finds a process by that name |
 | Sort and filter | Order by CPU, memory, PID or command; filter by command, user, unit or package | `s`, `r`, `/`, click a column title |
 | Tree view | Processes arranged by parent | `t`, `--tree` |
 | Process details | Open files, sockets, limits, memory | `Enter` |
