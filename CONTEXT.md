@@ -49,7 +49,7 @@ Os arquivos ficam em `include/borba/<camada>/<nome>.hpp` e `src/<camada>/<nome>.
 
 ### Visão por serviço (cgroups)
 - Responsabilidade: somar CPU, memória, I/O de disco e nº de processos por slice, serviço e scope do systemd, lendo o cgroup v2 em vez de somar processos; aparece na aba Cgroups (a 11ª, sem dígito).
-- Arquivos principais: `core/cgroup` (`CgroupKind`, parsers de `cpu.stat`/`memory.current`/`io.stat`/`pids.current`, `cgroup_permille`, `unescape_unit_name`), `sources/cgroups` (`read_cgroups`: percorre `/sys/fs/cgroup`), `app/model_builder` (`cgroup_rows`: taxas por diferença entre duas leituras), `tui/cgroups` (`CgroupView`, `CgroupSort`, `visible_cgroups`), `tui/draw` (`draw_cgroups`).
+- Arquivos principais: tudo o que é só da feature mora em `src/features/cgroups/` (`cgroup` com `CgroupKind`, os parsers e `cgroup_permille`; `read` com `read_cgroups`; `view` com `CgroupView`, `CgroupSort`, `visible_cgroups`; `screen` com `draw_cgroups`; testes ao lado; `README.md` com o mapa). Ainda fora da pasta: `app/model_builder` (`cgroup_rows`: taxas entre duas leituras), `app/snapshot`, `app/recording` e `app/export` (JSON), `tui/app` (teclas `v` e `s`).
 - Contratos de tipo: `tui::CgroupRow` dentro de `Model::cgroups` (vazio quando não há cgroup v2); chave opcional `cgroups` no JSON de `snapshot`/`record`, então gravações antigas continuam abrindo. Um serviço ou scope que contém outras units não é listado, para nada contar duas vezes; os slices trazem o total de tudo que contêm. CPU em permille de um núcleo (1000 = um núcleo cheio), como nos processos.
 
 ### Gravação (máquina do tempo)
@@ -89,6 +89,11 @@ Os arquivos ficam em `include/borba/<camada>/<nome>.hpp` e `src/<camada>/<nome>.
 - Responsabilidade: ligar as peças, threads, configuração, linha de comando.
 - Arquivos principais: `app/main` (`src/app/main.cpp`), `app/commands` (o que cada subcomando faz), `app/session` (decisões da sessão interativa, sem biblioteca de terminal), `app/worker` (`EventQueue`, `spawn_*`), `app/model_builder` (`ModelBuilder`), `app/config`, `app/cli` e `src/app/scripts.cpp` (completions e man a partir de uma tabela de opções), `app/convert`, `app/reports`, `app/snapshot`, `app/recording`.
 - Contratos de tipo: `Settings` (validado uma vez), `FileConfig` (chaves desconhecidas são recusadas), `WorkerEvent`, `CommandLines` (linhas de comando só saem quando pedidas).
+
+## Estrutura de pastas (em migração)
+- `src/features/<feature>/`: tudo o que é só de uma feature, numa pasta plana (tipos, leitura, tela, teclas, testes, `README.md`). Cada feature tem um `CMakeLists.txt` que diz quais arquivos entram em qual biblioteca (`CORE`, `SOURCES`, `TUI`, `APP`), então a regra de dependência abaixo continua imposta pelo compilador. O include é `"features/<feature>/<arquivo>.hpp"`.
+- `include/borba/` e `src/{core,sources,tui,app}/`: o que ainda não migrou. Cada PR move uma feature. A primeira foi `cgroups`.
+- `tui/draw_kit`: as peças comuns de desenho (`Styles`, `panel`, `paragraph`, `draw_scrolling`) que cada tela de feature usa.
 
 ## Arquitetura e Camadas
 
