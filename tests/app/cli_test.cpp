@@ -4,6 +4,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "borba/app/cli.hpp"
+#include "borba/app/version.hpp"
 
 namespace borba::app {
 namespace {
@@ -112,7 +113,7 @@ TEST_CASE("cli: help and version exit successfully with their text on standard o
     const auto version = parse({"--version"});
     REQUIRE_FALSE(version.has_value());
     CHECK(version.error().code == 0);
-    CHECK(version.error().output.contains("borbaterminal 4.0.0"));
+    CHECK(version.error().output.contains("borbaterminal " + std::string(borba::app::version())));
 }
 
 TEST_CASE("cli: every documented option is accepted by the parser") {

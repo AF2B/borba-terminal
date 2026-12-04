@@ -678,7 +678,7 @@ function spark(values, maxValue = 100) {
   const lines = [
     "$ paru -S borba-terminal-git        # proposto: o pacote ainda não existe",
     "$ borbaterminal",
-    "BORBA. borba-terminal 4.0.0 · cpu 41% · mem 12.1/32.0 GiB · 2 units failed",
+    "BORBA. borba-terminal 7.0.0 · cpu 41% · mem 12.1/32.0 GiB · 2 units failed",
   ];
   if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
     target.textContent = lines.join("\n");
@@ -1217,7 +1217,7 @@ function render() {
   const stamp = new Date().toLocaleTimeString("pt-BR", { hour12: false });
   const replayTag = replay ? ` · <span class="replay">${state.paused ? "⏸" : "▶"} replay ${replay.index + 1}/${replay.frames.length}</span>` : "";
   screenEl.innerHTML = `
-    <div class="tbar"><span><b>BORBA<span class="dot">.</span></b><span class="name">borba-terminal 4.0.0</span></span><span class="alert">${alertBanner()}</span><span>arch · linux 7.2.11-arch1-1 · ${stamp}${replayTag}</span></div>
+    <div class="tbar"><span><b>BORBA<span class="dot">.</span></b><span class="name">borba-terminal 7.0.0</span></span><span class="alert">${alertBanner()}</span><span>arch · linux 7.2.11-arch1-1 · ${stamp}${replayTag}</span></div>
     ${topHtml()}${tabsHtml()}${body}${statusHtml()}${dialogHtml()}${detailHtml()}`;
 }
 
