@@ -19,6 +19,7 @@ One screen for processes, systemd services, pacman, sockets, boot time, the syst
 | Logs | Errors and warnings of the system journal since boot. |
 | GPU | AMD, Intel and NVIDIA cards: load, video memory, temperature. |
 | Containers | Podman and Docker containers, running or stopped, with the CPU and memory of their processes. Start, stop, restart, remove and read logs. |
+| Cgroups | What each systemd service, scope and slice uses as a whole: CPU, memory, disk I/O and process count, read from cgroup v2. Heaviest first, or the slice tree. |
 | Recording | Time machine: keeps the last minutes of the machine in memory, lets you step back through them and save them as JSON Lines. Off until you turn it on. |
 
 The top of the screen always shows per-core CPU, memory, swap, pressure stall (PSI), load, uptime and temperature. When a reading goes over its threshold (CPU, memory, swap, pressure, temperature, failed units) the header lists it in red, whatever tab is open.
@@ -46,6 +47,7 @@ The top of the screen always shows per-core CPU, memory, swap, pressure stall (P
 | Containers | Podman and Docker: list, start, stop, restart, remove, logs | Containers tab (`9`), `a`, `l` |
 | Alerts | Header lists readings over their threshold on any tab | `[alerts]` in `config.toml` |
 | Alert actions | Desktop notification and a command when an alert lasts long enough; adjust everything on screen | `,` on any tab, `borbaterminal alerts set` |
+| Per-service view | Totals per systemd unit instead of per process (one line for all of a browser's processes) | Cgroups tab (last one, reach it with `Tab`, `Shift+Tab` or a click): `v` units/slices, `s` ordering, `e` export |
 | Time machine | Record while the screen is open; browse the past; export it; optionally keep everything in a file | Recording tab (`0`): `g` on or off, `m` mode, `+` `-` window, `Enter` browse, `e` export |
 | Mouse | Click tabs, column titles and rows; wheel moves the selection | on by default, `--no-mouse` |
 | Export | Save the tab being shown as JSON | `e` |
@@ -121,7 +123,7 @@ borbaterminal replay trace.jsonl               # look at it on screen; Space pau
 | Key | Action |
 |---|---|
 | `↑` `↓` `j` `k` | move |
-| `1` – `9`, `0`, `Tab` | switch tab (`0` is the tenth, Recording) |
+| `1` – `9`, `0`, `Tab` | switch tab (`0` is the tenth, Recording; the eleventh, Cgroups, has no digit) |
 | `Enter` | details of the selected process |
 | `s` / `r` | next sort column / reverse order (the cursor goes back to the first row) |
 | `/` | filter by command, user, unit or package |
