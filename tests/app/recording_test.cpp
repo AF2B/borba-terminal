@@ -65,6 +65,7 @@ tui::Model sample_model() {
         .threads = parsed->threads(),
         .unit = "app.scope",
         .package = "pkg",
+        .app = "Tool App",
         .command = R"(/usr/bin/tool --flag "quoted")",
     }};
     model.services = core::parse_systemctl_units(
@@ -226,6 +227,21 @@ TEST_CASE("recording: it refuses to overwrite and keeps the file private") {
     const auto again = record(*settings, path, 1, CommandLines::Omit);
     REQUIRE_FALSE(again.has_value());
     CHECK(describe(again.error()).contains("exists"));
+}
+
+TEST_CASE("recording: a recording from before the APP column shows the program name") {
+    const TempTree tree;
+    std::string line = line_of(CommandLines::Omit);
+    const std::string key = R"("app":"Tool App",)";
+    const std::size_t at = line.find(key);
+    REQUIRE(at != std::string::npos);
+    line.erase(at, key.size());
+    const std::string path = write(tree, "noapp.jsonl", line + "\n");
+
+    const auto loaded = load_recording(path, TEST_HISTORY);
+
+    REQUIRE(loaded.has_value());
+    CHECK(loaded->front().processes.front().app == "tool");
 }
 
 } // namespace

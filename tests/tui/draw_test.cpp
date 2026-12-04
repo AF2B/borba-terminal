@@ -239,5 +239,23 @@ TEST_CASE("draw: every tab stays in the tab bar and clickable when the padding d
     CHECK(app.hits.tabs.back().end <= WIDE);
 }
 
+TEST_CASE("draw: the process table has an APP column with the friendly name") {
+    App app{UiConfig{}};
+    Model model = Model::empty(4);
+    ProcessRow browser =
+        row(7, 100, "/opt/brave-bin/brave --type=renderer --enable-crash-reporter");
+    browser.app = "Brave";
+    model.processes = {browser};
+    app.apply_model(std::move(model));
+
+    const std::string wide = render(app, WIDE);
+    CHECK(contains(wide, "APP"));
+    CHECK(contains(wide, "Brave"));
+    CHECK(wide.find("APP") < wide.find("UNIT"));
+    CHECK(wide.find("UNIT") < wide.find("COMMAND"));
+
+    CHECK_FALSE(contains(render(app, NARROW - 10), "APP"));
+}
+
 } // namespace
 } // namespace borba::tui

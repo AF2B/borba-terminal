@@ -101,7 +101,8 @@ bool matches_filter(const ProcessRow& process, std::string_view needle) {
     return core::contains_ignoring_ascii_case(process.command, needle) ||
            core::contains_ignoring_ascii_case(process.user, needle) ||
            core::contains_ignoring_ascii_case(process.unit, needle) ||
-           core::contains_ignoring_ascii_case(process.package, needle) || pid_text.contains(needle);
+           core::contains_ignoring_ascii_case(process.package, needle) ||
+           core::contains_ignoring_ascii_case(process.app, needle) || pid_text.contains(needle);
 }
 
 std::optional<std::ptrdiff_t> nav_step(Key key) noexcept {

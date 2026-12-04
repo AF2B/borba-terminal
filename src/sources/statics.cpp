@@ -45,7 +45,7 @@ read_command(const std::filesystem::path& directory, const core::ProcessSample& 
 
 std::string ProcessStatics::redacted() const {
     return "ProcessStatics { user: " + user_ + ", unit: " + unit_ + ", package: " + package_ +
-           ", command: " + std::string(REDACTED) + " }";
+           ", app: " + app_ + ", command: " + std::string(REDACTED) + " }";
 }
 
 void StaticsResolver::end_scan() {
@@ -88,14 +88,28 @@ ProcessStatics StaticsResolver::read(
     }
 
     std::string package(NOT_AVAILABLE);
+    std::string program = sample.comm();
     if (const auto target = read_link(directory / EXE_LINK)) {
         const std::string_view path = core::strip_suffix(*target, DELETED_SUFFIX).value_or(*target);
         if (const auto owner = owners_.package_of(path)) {
             package = std::string(*owner);
         }
+        const std::size_t slash = path.rfind('/');
+        const std::string_view file =
+            slash == std::string_view::npos ? path : path.substr(slash + 1);
+        if (!file.empty()) {
+            program = core::lossy_utf8(file);
+        }
     }
+    const std::string_view unit_name = unit == NOT_AVAILABLE ? std::string_view{} : unit;
+    std::string app = apps_.name_of(program, unit_name).value_or(program);
 
-    return {std::move(user), std::move(unit), std::move(package), read_command(directory, sample)};
+    return {
+        std::move(user),
+        std::move(unit),
+        std::move(package),
+        std::move(app),
+        read_command(directory, sample)};
 }
 
 } // namespace borba::sources

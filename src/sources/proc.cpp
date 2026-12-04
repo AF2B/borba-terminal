@@ -7,6 +7,8 @@
 #include "borba/core/text.hpp"
 #include "borba/sources/files.hpp"
 
+#include "features/apps/read.hpp"
+
 namespace borba::sources {
 
 namespace {
@@ -28,12 +30,13 @@ std::optional<core::Pid> pid_of(const std::string& name) {
 } // namespace
 
 ProcCollector::ProcCollector(std::filesystem::path root)
-    : ProcCollector(std::move(root), core::UserTable{}, FileOwners{}) {}
+    : ProcCollector(std::move(root), core::UserTable{}, FileOwners{}, core::AppCatalog{}) {}
 
-ProcCollector::ProcCollector(std::filesystem::path root, core::UserTable users, FileOwners owners)
+ProcCollector::ProcCollector(
+    std::filesystem::path root, core::UserTable users, FileOwners owners, core::AppCatalog apps)
     : root_(std::move(root))
     , process_hint_(INITIAL_PROCESS_CAPACITY)
-    , statics_(std::move(users), std::move(owners)) {
+    , statics_(std::move(users), std::move(owners), std::move(apps)) {
     buffer_.reserve(INITIAL_BUFFER_CAPACITY);
 }
 
@@ -47,7 +50,10 @@ Reading<ProcCollector> ProcCollector::system() {
         return std::unexpected(owners.error());
     }
     return ProcCollector(
-        std::string(SYSTEM_PROC_ROOT), core::UserTable::parse(*passwd), std::move(*owners));
+        std::string(SYSTEM_PROC_ROOT),
+        core::UserTable::parse(*passwd),
+        std::move(*owners),
+        load_app_catalog(application_directories()));
 }
 
 Reading<core::CpuSnapshot> ProcCollector::read_cpu() {

@@ -207,6 +207,7 @@ Json process_json(const tui::ProcessRow& process, CommandLines commands) {
         {"threads", Json::unsigned_number(process.threads.get())},
         {"unit", Json::text(process.unit)},
         {"package", Json::text(process.package)},
+        {"app", Json::text(process.app)},
         {"name", Json::text(process_name(process.command))},
     };
     switch (commands) {

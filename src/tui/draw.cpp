@@ -39,6 +39,7 @@ constexpr std::size_t PID_WIDTH = 7;
 constexpr std::size_t USER_WIDTH = 10;
 constexpr std::size_t STATE_WIDTH = 2;
 constexpr std::size_t THREADS_WIDTH = 4;
+constexpr std::size_t APP_WIDTH = 16;
 constexpr std::size_t UNIT_WIDTH = 26;
 constexpr std::size_t PACKAGE_WIDTH = 16;
 constexpr std::size_t SERVICE_NAME_WIDTH = 40;
@@ -347,12 +348,13 @@ void draw_tabs(Canvas& canvas, Rect area, const App& app, const Styles& styles) 
 }
 
 struct Columns {
+    bool app;
     bool unit;
     bool package;
 };
 
 Columns columns_for(std::size_t width, bool show_package) noexcept {
-    return {width >= WIDE_WIDTH, show_package && width >= NARROW_WIDTH};
+    return {width >= NARROW_WIDTH, width >= WIDE_WIDTH, show_package && width >= NARROW_WIDTH};
 }
 
 /// Where each sortable column title sits on the header row, in screen columns.
@@ -370,6 +372,9 @@ std::vector<Run<SortKey>> sortable_runs(const Columns& columns, std::uint16_t le
         {THREADS_WIDTH, std::nullopt},
         {SEPARATOR_WIDTH, std::nullopt},
     };
+    if (columns.app) {
+        layout.emplace_back(APP_WIDTH + SEPARATOR_WIDTH, std::nullopt);
+    }
     if (columns.unit) {
         layout.emplace_back(UNIT_WIDTH + SEPARATOR_WIDTH, std::nullopt);
     }
@@ -420,6 +425,10 @@ Line process_header(const App& app, const Columns& columns, const Styles& styles
         span(fit_right("THR", THREADS_WIDTH), styles.accent),
         Span::raw(" "),
     };
+    if (columns.app) {
+        spans.push_back(label("APP", APP_WIDTH));
+        spans.push_back(Span::raw(" "));
+    }
     if (columns.unit) {
         spans.push_back(label("UNIT", UNIT_WIDTH));
         spans.push_back(Span::raw(" "));
@@ -466,6 +475,9 @@ Line process_line(
         {" " + fit_right(std::to_string(process.threads.get()), THREADS_WIDTH) + " ",
          styles.secondary},
     };
+    if (columns.app) {
+        cells.emplace_back(fit(process.app, APP_WIDTH) + " ", styles.strong);
+    }
     if (columns.unit) {
         cells.emplace_back(fit(process.unit, UNIT_WIDTH) + " ", styles.secondary);
     }
