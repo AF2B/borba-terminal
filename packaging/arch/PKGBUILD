@@ -1,6 +1,6 @@
 # Maintainer: André Borba
 pkgname=borba-terminal
-pkgver=4
+pkgver=7
 pkgrel=1
 pkgdesc='Native Linux terminal toolbox for Arch: processes, services, packages and containers'
 arch=('x86_64' 'aarch64')

@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.28)
 
 project(borba-terminal
-    VERSION 4.0.0
+    VERSION 7.0.0
     DESCRIPTION "Native Linux terminal toolbox for Arch: processes, services, packages, containers"
     LANGUAGES CXX)
 
