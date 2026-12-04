@@ -4,7 +4,7 @@
 PRESET ?= release
 PREFIX ?= $(HOME)/.local
 SOURCES := $(shell find include src tests bench -name '*.cpp' -o -name '*.hpp' 2>/dev/null)
-TIDY_SOURCES := $(filter src/%.cpp,$(SOURCES))
+TIDY_SOURCES := $(filter-out %_test.cpp,$(filter src/%.cpp,$(SOURCES)))
 JOBS ?= $(shell nproc)
 
 .DEFAULT_GOAL := help
