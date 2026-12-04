@@ -313,6 +313,7 @@ TEST_CASE("session: usage and pacman inputs are taken from the shown processes")
         .threads = sample->threads(),
         .unit = "app.scope",
         .package = "pkg",
+        .app = {},
         .command = "/usr/bin/tool --flag",
     }};
 

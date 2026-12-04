@@ -33,6 +33,7 @@ ProcessRow row(std::uint32_t pid, std::uint64_t cpu, std::string_view text) {
         .threads = sample->threads(),
         .unit = "app.scope",
         .package = "pkg",
+        .app = {},
         .command = std::string(text),
     };
 }

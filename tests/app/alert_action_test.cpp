@@ -33,6 +33,7 @@ process(std::uint32_t pid, std::uint64_t cpu, std::uint64_t memory, std::string_
         .threads = sample->threads(),
         .unit = "u",
         .package = "p",
+        .app = {},
         .command = std::string(command),
     };
 }

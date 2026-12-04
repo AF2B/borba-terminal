@@ -30,6 +30,7 @@ ProcessRow row(std::uint32_t pid, std::uint64_t cpu, std::uint64_t memory) {
         .threads = sample->threads(),
         .unit = "u",
         .package = "p",
+        .app = {},
         .command = "c",
     };
 }

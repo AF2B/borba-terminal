@@ -41,6 +41,7 @@ tui::ProcessRow process(std::uint32_t pid, std::string_view command) {
         .threads = parsed->threads(),
         .unit = "app.scope",
         .package = "pkg",
+        .app = {},
         .command = std::string(command),
     };
 }
