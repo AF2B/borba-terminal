@@ -58,6 +58,11 @@ constexpr std::size_t COMMAND_TITLE_WIDTH = 8;
 constexpr std::size_t SEPARATOR_WIDTH = 1;
 constexpr std::size_t HINT_PADDING = 2;
 constexpr std::size_t RECORDING_LABEL_WIDTH = 14;
+constexpr std::size_t CGROUP_NAME_WIDTH = 46;
+constexpr std::size_t CGROUP_PROCESSES_WIDTH = 6;
+constexpr std::size_t CGROUP_INDENT = 2;
+constexpr std::string_view NO_CGROUPS =
+    "no cgroup data: this needs cgroup v2 mounted at /sys/fs/cgroup";
 constexpr std::string_view ALERT_MARK = "⚠ ";
 constexpr std::string_view ALERT_SEPARATOR = " · ";
 constexpr std::uint16_t JOURNAL_MARGIN_X = 4;
@@ -373,14 +378,34 @@ void draw_top(Canvas& canvas, Rect area, const Model& model, const Styles& style
     draw_memory(canvas, parts[TOP_PART], model, styles);
 }
 
+/// The number and the label of a tab in the tab bar; the compact form drops the padding.
+std::pair<std::string, std::string> tab_texts(Tab tab, bool compact) {
+    const std::string number = std::to_string(tab_index(tab) + 1);
+    const std::string label(tab_label(tab));
+    if (compact) {
+        return {number, " " + label};
+    }
+    return {" " + number, " " + label + " "};
+}
+
+/// Columns the whole tab bar needs with the padding in place.
+std::size_t full_tab_bar_width() {
+    std::size_t width = 0;
+    for (const Tab tab : ALL_TABS) {
+        const auto [number, label] = tab_texts(tab, false);
+        width += core::display_width(number) + core::display_width(label) + SEPARATOR_WIDTH;
+    }
+    return width;
+}
+
 void draw_tabs(Canvas& canvas, Rect area, const App& app, const Styles& styles) {
+    const bool compact = full_tab_bar_width() > area.width;
     std::vector<Span> spans;
     spans.reserve(ALL_TABS.size() * SPANS_PER_TAB);
     app.hits.tab_row = area.y;
     std::uint16_t column = area.x;
     for (const Tab tab : ALL_TABS) {
-        const std::string number = " " + std::to_string(tab_index(tab) + 1);
-        const std::string label = " " + std::string(tab_label(tab)) + " ";
+        const auto [number, label] = tab_texts(tab, compact);
         const auto end = static_cast<std::uint16_t>(
             column + to_u16(core::display_width(number) + core::display_width(label)));
         app.hits.tabs.push_back({column, end, tab});
@@ -1101,6 +1126,65 @@ void draw_io(Canvas& canvas, Rect area, const App& app, const Styles& styles) {
     draw_scrolling(canvas, inner, lines, app, styles);
 }
 
+std::string cgroup_cell(const std::optional<core::Bytes>& amount) {
+    return amount.has_value() ? core::format_bytes(*amount) : std::string(NOT_AVAILABLE);
+}
+
+Line cgroup_line(const CgroupRow& row, CgroupView view, const Styles& styles) {
+    const std::string indent =
+        view == CgroupView::Slices ? std::string(row.depth * CGROUP_INDENT, ' ') : std::string{};
+    const std::string cpu =
+        row.cpu.has_value() ? core::format_permille(*row.cpu) + "%" : std::string(NOT_AVAILABLE);
+    const std::string processes =
+        row.processes.has_value() ? std::to_string(*row.processes) : std::string(NOT_AVAILABLE);
+    const Style& name_style = row.kind == core::CgroupKind::Slice ? styles.accent : styles.base;
+    return Line{{
+        span("  " + fit(indent + safe(row.name), CGROUP_NAME_WIDTH), name_style),
+        span(
+            " " + core::pad_left(cpu, CPU_WIDTH + 1) + " " +
+                core::pad_left(cgroup_cell(row.memory), MEMORY_WIDTH + 1) + " " +
+                core::pad_left(rate_text(row.read), RATE_WIDTH) + " " +
+                core::pad_left(rate_text(row.written), RATE_WIDTH) + " " +
+                core::pad_left(processes, CGROUP_PROCESSES_WIDTH),
+            styles.base),
+    }};
+}
+
+void draw_cgroups(Canvas& canvas, Rect area, const App& app, const Styles& styles) {
+    const std::vector<const CgroupRow*> rows =
+        visible_cgroups(app.model, app.cgroup_view, app.cgroup_sort);
+    const std::string order = app.cgroup_view == CgroupView::Units
+                                  ? " · by " + std::string(cgroup_sort_name(app.cgroup_sort))
+                                  : std::string{" · tree"};
+    panel(
+        "Cgroups · " + std::string(cgroup_view_name(app.cgroup_view)) + order +
+            " · v switches view",
+        styles)
+        .draw(canvas, area);
+    const Rect inner = Block::inner(area);
+
+    std::vector<Line> lines;
+    if (app.model.cgroups.empty()) {
+        lines.push_back(Line::styled(std::string(NO_CGROUPS), styles.secondary));
+    } else {
+        lines.push_back(
+            Line::styled(
+                "  " +
+                    fit(app.cgroup_view == CgroupView::Units ? "UNIT" : "SLICE",
+                        CGROUP_NAME_WIDTH) +
+                    " " + core::pad_left("CPU", CPU_WIDTH + 1) + " " +
+                    core::pad_left("MEMORY", MEMORY_WIDTH + 1) + " " +
+                    core::pad_left("READ/s", RATE_WIDTH) + " " +
+                    core::pad_left("WRITE/s", RATE_WIDTH) + " " +
+                    core::pad_left("PROCS", CGROUP_PROCESSES_WIDTH),
+                styles.accent));
+        for (const CgroupRow* row : rows) {
+            lines.push_back(cgroup_line(*row, app.cgroup_view, styles));
+        }
+    }
+    draw_scrolling(canvas, inner, lines, app, styles);
+}
+
 std::string short_duration(std::chrono::seconds length) {
     const auto total =
         static_cast<std::uint64_t>(std::max<std::chrono::seconds::rep>(length.count(), 0));
@@ -1210,6 +1294,15 @@ std::vector<Hint> hints_for(Tab tab) {
             {"l", "logs"},
             {"R", "refresh"},
             {"e", "export"},
+            {",", "alerts"},
+            {"q", "quit"}};
+    case Tab::Cgroups:
+        return {
+            {"↑↓", "scroll"},
+            {"v", "units/slices"},
+            {"s", "sort"},
+            {"e", "export"},
+            {"␣", "pause"},
             {",", "alerts"},
             {"q", "quit"}};
     case Tab::Recording:
@@ -1422,6 +1515,9 @@ void draw(Canvas& canvas, const App& app) {
         break;
     case Tab::Recording:
         draw_recording(canvas, parts[BODY_PART], app, styles);
+        break;
+    case Tab::Cgroups:
+        draw_cgroups(canvas, parts[BODY_PART], app, styles);
         break;
     case Tab::Connections:
     case Tab::Boot:

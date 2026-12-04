@@ -12,6 +12,7 @@
 #include <vector>
 
 #include "borba/core/bytes.hpp"
+#include "borba/core/cgroup.hpp"
 #include "borba/core/cpu.hpp"
 #include "borba/core/io_stats.hpp"
 #include "borba/core/memory.hpp"
@@ -76,6 +77,20 @@ struct DiskRow {
     std::optional<core::BytesPerSecond> written; ///< current write rate
 
     [[nodiscard]] bool operator==(const DiskRow&) const noexcept = default;
+};
+
+/// One slice, service or scope with what it uses as a whole.
+struct CgroupRow {
+    core::CgroupKind kind = core::CgroupKind::Slice;
+    std::string name;                                 ///< unit name (`docker.service`)
+    std::uint8_t depth = 0;                           ///< how many shown slices contain it
+    std::optional<core::Permille> cpu = std::nullopt; ///< CPU use, 1000 for one fully busy core
+    std::optional<core::Bytes> memory = std::nullopt; ///< memory in use, page cache included
+    std::optional<core::BytesPerSecond> read = std::nullopt;    ///< current read rate
+    std::optional<core::BytesPerSecond> written = std::nullopt; ///< current write rate
+    std::optional<std::uint64_t> processes = std::nullopt;      ///< processes and threads it holds
+
+    [[nodiscard]] bool operator==(const CgroupRow&) const noexcept = default;
 };
 
 /// One mounted filesystem and its fill level.
@@ -203,6 +218,7 @@ struct Model {
     std::vector<NetRow> network;                   ///< network interfaces
     std::vector<DiskRow> disks;                    ///< physical disks
     std::vector<MountRow> mounts;                  ///< mounted filesystems
+    std::vector<CgroupRow> cgroups;                ///< slices, services and scopes, in tree order
 
     /// An empty model, shown before the first sample arrives.
     ///

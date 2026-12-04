@@ -53,6 +53,7 @@ private:
         std::unordered_map<core::ProcessId, core::CpuTicks> ticks;
         Counters network;
         Counters disks;
+        std::unordered_map<std::string, sources::CgroupCounters> cgroups;
     };
 
     [[nodiscard]] std::vector<core::Permille> core_usage(const core::CpuSnapshot& cpu) const;
@@ -67,6 +68,8 @@ private:
     network_rows(const sources::SystemSnapshot& snapshot, const Elapsed& elapsed);
     [[nodiscard]] std::vector<tui::DiskRow>
     disk_rows(const sources::SystemSnapshot& snapshot, const Elapsed& elapsed) const;
+    [[nodiscard]] std::vector<tui::CgroupRow>
+    cgroup_rows(const sources::SystemSnapshot& snapshot, const Elapsed& elapsed) const;
     void remember(const sources::SystemSnapshot& snapshot);
 
     std::size_t history_len_;

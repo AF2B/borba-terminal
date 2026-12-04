@@ -96,5 +96,75 @@ TEST_CASE("model builder: services say they are not loaded before the first list
     CHECK(model.services.error().contains("not loaded"));
 }
 
+sources::CgroupCounters counters(
+    std::string path,
+    core::CgroupKind kind,
+    std::uint64_t cpu_usec,
+    std::uint64_t read_bytes,
+    std::uint64_t written_bytes) {
+    sources::CgroupCounters cgroup;
+    cgroup.name = path;
+    cgroup.path = std::move(path);
+    cgroup.kind = kind;
+    cgroup.cpu_usec = cpu_usec;
+    cgroup.memory = core::Bytes(4'096);
+    cgroup.io = core::CgroupIo{core::Bytes(read_bytes), core::Bytes(written_bytes)};
+    cgroup.processes = 3;
+    return cgroup;
+}
+
+TEST_CASE("model builder: a service's CPU and I/O come from two readings of its cgroup") {
+    auto system = collector();
+    auto models = builder();
+    auto first = sample(system);
+    first.cgroups = std::vector<sources::CgroupCounters>{
+        counters("a.service", core::CgroupKind::Service, 1'000'000, 1'000, 0)};
+    auto second = sample(system);
+    second.taken_at = first.taken_at + std::chrono::seconds(2);
+    second.cgroups = std::vector<sources::CgroupCounters>{
+        counters("a.service", core::CgroupKind::Service, 2'000'000, 5'000, 2'000)};
+
+    const tui::Model before = models.build(first);
+    const tui::Model after = models.build(second);
+
+    REQUIRE(before.cgroups.size() == 1);
+    CHECK_FALSE(before.cgroups.front().cpu.has_value());
+    CHECK_FALSE(before.cgroups.front().read.has_value());
+    REQUIRE(after.cgroups.size() == 1);
+    const tui::CgroupRow& row = after.cgroups.front();
+    CHECK(row.kind == core::CgroupKind::Service);
+    CHECK(row.cpu == core::Permille(500)); // one second of CPU in two: half a core
+    CHECK(row.read == core::BytesPerSecond(2'000));
+    CHECK(row.written == core::BytesPerSecond(1'000));
+    CHECK(row.memory == core::Bytes(4'096));
+    CHECK(row.processes == 3);
+}
+
+TEST_CASE("model builder: a cgroup that was not there before has no rate yet") {
+    auto system = collector();
+    auto models = builder();
+    auto first = sample(system);
+    first.cgroups = std::vector<sources::CgroupCounters>{};
+    auto second = sample(system);
+    second.taken_at = first.taken_at + std::chrono::seconds(1);
+    second.cgroups = std::vector<sources::CgroupCounters>{
+        counters("new.scope", core::CgroupKind::Scope, 9, 0, 0)};
+    (void)models.build(first);
+
+    const tui::Model after = models.build(second);
+
+    REQUIRE(after.cgroups.size() == 1);
+    CHECK_FALSE(after.cgroups.front().cpu.has_value());
+}
+
+TEST_CASE("model builder: without cgroup v2 the table is empty") {
+    auto system = collector();
+    auto models = builder();
+    auto only = sample(system);
+    only.cgroups = std::unexpected(sources::parse_error("/sys/fs/cgroup", "not cgroup v2"));
+
+    CHECK(models.build(only).cgroups.empty());
+}
+
 } // namespace
 } // namespace borba::app

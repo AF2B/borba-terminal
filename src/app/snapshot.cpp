@@ -190,6 +190,7 @@ Json model_json(const tui::Model& model, CommandLines commands) {
         {"network", network_json(model)},
         {"disks", disks_json(model)},
         {"mounts", mounts_json(model)},
+        {"cgroups", cgroups_json(model.cgroups)},
     });
 }
 
@@ -250,6 +251,34 @@ Json disks_json(const tui::Model& model) {
                 {"name", Json::text(disk.name)},
                 {"read_bytes_per_second", rate_json(disk.read)},
                 {"written_bytes_per_second", rate_json(disk.written)},
+            }));
+    }
+    return Json::array(std::move(items));
+}
+
+Json cgroups_json(const std::vector<tui::CgroupRow>& rows) {
+    Json::Array items;
+    items.reserve(rows.size());
+    for (const tui::CgroupRow& row : rows) {
+        items.push_back(
+            Json::object({
+                {"kind", Json::text(core::cgroup_kind_name(row.kind))},
+                {"name", Json::text(row.name)},
+                {"depth", Json::unsigned_number(row.depth)},
+                {"cpu_permille",
+                 optional_json(
+                     row.cpu,
+                     [](core::Permille usage) { return Json::unsigned_number(usage.get()); })},
+                {"memory_bytes",
+                 optional_json(
+                     row.memory,
+                     [](core::Bytes amount) { return Json::unsigned_number(amount.get()); })},
+                {"read_bytes_per_second", rate_json(row.read)},
+                {"written_bytes_per_second", rate_json(row.written)},
+                {"processes",
+                 optional_json(
+                     row.processes,
+                     [](std::uint64_t count) { return Json::unsigned_number(count); })},
             }));
     }
     return Json::array(std::move(items));

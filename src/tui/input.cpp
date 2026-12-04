@@ -26,6 +26,8 @@ std::string_view tab_label(Tab tab) noexcept {
         return "Containers";
     case Tab::Recording:
         return "Recording";
+    case Tab::Cgroups:
+        return "Cgroups";
     }
     std::unreachable();
 }
@@ -43,6 +45,7 @@ bool tab_is_report(Tab tab) noexcept {
     case Tab::Io:
     case Tab::Containers:
     case Tab::Recording:
+    case Tab::Cgroups:
         return false;
     }
     std::unreachable();
@@ -70,6 +73,8 @@ std::string_view tab_slug(Tab tab) noexcept {
         return "containers";
     case Tab::Recording:
         return "recording";
+    case Tab::Cgroups:
+        return "cgroups";
     }
     std::unreachable();
 }

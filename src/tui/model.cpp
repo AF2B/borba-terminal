@@ -32,6 +32,7 @@ Model Model::empty(std::size_t history_len) {
         .network = {},
         .disks = {},
         .mounts = {},
+        .cgroups = {},
     };
     return model;
 }

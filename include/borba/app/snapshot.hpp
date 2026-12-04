@@ -91,6 +91,11 @@ private:
 /// @param model the sample
 [[nodiscard]] core::Json disks_json(const tui::Model& model);
 
+/// The JSON form of slices, services and scopes.
+///
+/// @param rows the cgroup rows, in the order to write them
+[[nodiscard]] core::Json cgroups_json(const std::vector<tui::CgroupRow>& rows);
+
 /// The JSON form of the mounted filesystems of a sample.
 ///
 /// @param model the sample

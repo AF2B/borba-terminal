@@ -803,7 +803,7 @@ TEST_CASE("app: opening the pacman tab requests the report once") {
 TEST_CASE("app: tab keys cycle and digits jump") {
     App app = app_with({});
     (void)app.handle_key(key(Key::Kind::BackTab));
-    CHECK(app.current_tab() == Tab::Recording);
+    CHECK(app.current_tab() == Tab::Cgroups);
     (void)app.handle_key(key(Key::Kind::Tab));
     CHECK(app.current_tab() == Tab::Processes);
     (void)app.handle_key(key(U'2'));
@@ -959,6 +959,43 @@ TEST_CASE("app: the recorder keys do nothing on other tabs") {
     App app = app_with({});
     CHECK_FALSE(app.handle_key(key(U'm')).has_value());
     CHECK_FALSE(app.handle_key(key(U'+')).has_value());
+}
+
+TEST_CASE("app: on the Cgroups tab v switches the view and s cycles the ordering") {
+    App app = app_with({});
+    (void)app.handle_key(key(Key::Kind::BackTab));
+    REQUIRE(app.current_tab() == Tab::Cgroups);
+    CHECK(app.cgroup_view == CgroupView::Units);
+    CHECK(app.cgroup_sort == CgroupSort::Cpu);
+
+    CHECK_FALSE(app.handle_key(key(U'v')).has_value());
+    CHECK(app.cgroup_view == CgroupView::Slices);
+    CHECK_FALSE(app.handle_key(key(U's')).has_value());
+    CHECK(app.cgroup_sort == CgroupSort::Memory);
+    CHECK(app.sort == SortKey::Cpu); // the process ordering is left alone
+}
+
+TEST_CASE("app: exporting the Cgroups tab writes the rows in the order they are shown") {
+    App app = app_with({});
+    Model model = Model::empty(4);
+    model.cgroups = {
+        CgroupRow{
+            .kind = core::CgroupKind::Service, .name = "low.service", .cpu = core::Permille(1)},
+        CgroupRow{
+            .kind = core::CgroupKind::Service, .name = "high.service", .cpu = core::Permille(9)},
+    };
+    app.apply_model(std::move(model));
+    (void)app.handle_key(key(Key::Kind::BackTab));
+
+    const Reply reply = app.handle_key(key(U'e'));
+
+    REQUIRE(reply.has_value());
+    const auto* exported = std::get_if<command::Export>(&*reply);
+    REQUIRE(exported != nullptr);
+    const auto* content = std::get_if<export_content::Cgroups>(&exported->request.content);
+    REQUIRE(content != nullptr);
+    REQUIRE(content->rows.size() == 2);
+    CHECK(content->rows.front().name == "high.service");
 }
 
 } // namespace
