@@ -13,12 +13,13 @@
 
 #include "borba/core/services.hpp"
 #include "borba/tui/alerts.hpp"
-#include "borba/tui/cgroups.hpp"
 #include "borba/tui/dialog.hpp"
 #include "borba/tui/input.hpp"
 #include "borba/tui/model.hpp"
 #include "borba/tui/mouse.hpp"
 #include "borba/tui/theme.hpp"
+
+#include "features/cgroups/view.hpp"
 
 namespace borba::tui {
 
