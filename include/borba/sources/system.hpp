@@ -10,6 +10,7 @@
 #include "borba/core/bytes.hpp"
 #include "borba/core/io_stats.hpp"
 #include "borba/core/memory.hpp"
+#include "borba/sources/cgroups.hpp"
 #include "borba/sources/error.hpp"
 #include "borba/sources/proc.hpp"
 
@@ -89,6 +90,7 @@ struct SystemSnapshot {
     Reading<std::vector<core::NetCounters>> network; ///< cumulative network counters per interface
     Reading<std::vector<core::DiskCounters>> disks;  ///< cumulative I/O counters per physical disk
     Reading<MountReport> mounts;                     ///< space used per mounted filesystem
+    Reading<std::vector<CgroupCounters>> cgroups;    ///< what each slice, service and scope uses
 };
 
 /// Reads the whole machine; the process part is the only one that can fail the call.

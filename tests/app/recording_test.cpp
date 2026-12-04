@@ -82,6 +82,28 @@ tui::Model sample_model() {
     }};
     model.disks = {tui::DiskRow{"nvme0n1", core::BytesPerSecond(1), core::BytesPerSecond(2)}};
     model.mounts = {tui::MountRow{"/", "ext4", core::Bytes(1'000), core::Bytes(400)}};
+    model.cgroups = {
+        tui::CgroupRow{
+            .kind = core::CgroupKind::Slice,
+            .name = "system.slice",
+            .depth = 0,
+            .cpu = core::Permille(75),
+            .memory = core::Bytes(8'192),
+            .read = core::BytesPerSecond(1),
+            .written = std::nullopt,
+            .processes = 12,
+        },
+        tui::CgroupRow{
+            .kind = core::CgroupKind::Service,
+            .name = "docker.service",
+            .depth = 1,
+            .cpu = std::nullopt,
+            .memory = std::nullopt,
+            .read = std::nullopt,
+            .written = core::BytesPerSecond(2),
+            .processes = std::nullopt,
+        },
+    };
     return model;
 }
 
@@ -103,6 +125,20 @@ TEST_CASE("recording: a snapshot with commands loads back as the same model") {
     REQUIRE(loaded.has_value());
     REQUIRE(loaded->size() == 1);
     CHECK(loaded->front() == sample_model());
+}
+
+TEST_CASE("recording: a recording from before the Cgroups tab loads with no cgroups") {
+    const TempTree tree;
+    std::string line = line_of(CommandLines::Omit);
+    const std::size_t at = line.find(R"(,"cgroups":[)");
+    REQUIRE(at != std::string::npos);
+    line.erase(at, line.find(']', at) - at + 1);
+    const std::string path = write(tree, "old.jsonl", line + "\n");
+
+    const auto loaded = load_recording(path, TEST_HISTORY);
+
+    REQUIRE(loaded.has_value());
+    CHECK(loaded->front().cgroups.empty());
 }
 
 TEST_CASE("recording: without commands the program name is shown instead") {

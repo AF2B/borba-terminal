@@ -176,5 +176,68 @@ TEST_CASE("draw: the Recording tab says the recorder is off and the header names
     CHECK(contains(render(app), "14:32:10 (-12 s)"));
 }
 
+TEST_CASE("draw: the Cgroups tab lists units with their totals, heaviest first") {
+    App app = busy_app();
+    app.tab = Tab::Cgroups;
+    Model model = Model::empty(4);
+    model.cgroups = {
+        CgroupRow{
+            .kind = core::CgroupKind::Service,
+            .name = "quiet.service",
+            .cpu = core::Permille(10),
+            .memory = core::Bytes(1'048'576),
+            .processes = 2},
+        CgroupRow{
+            .kind = core::CgroupKind::Scope,
+            .name = "busy.scope",
+            .cpu = core::Permille(750),
+            .memory = core::Bytes(2'097'152),
+            .read = core::BytesPerSecond(2'048),
+            .processes = 40},
+    };
+    app.apply_model(std::move(model));
+
+    const std::string screen = render(app);
+
+    CHECK(contains(screen, "CGROUPS"));
+    CHECK(contains(screen, "UNIT"));
+    CHECK(contains(screen, "75.0%"));
+    CHECK(contains(screen, "2.0K/s"));
+    CHECK(screen.find("busy.scope") < screen.find("quiet.service"));
+}
+
+TEST_CASE("draw: the Cgroups slices view indents children and an empty model says why") {
+    App app = busy_app();
+    app.tab = Tab::Cgroups;
+    app.apply_model(Model::empty(4));
+    CHECK(contains(render(app), "no cgroup data"));
+
+    Model model = Model::empty(4);
+    model.cgroups = {
+        CgroupRow{.kind = core::CgroupKind::Slice, .name = "user.slice", .depth = 0},
+        CgroupRow{.kind = core::CgroupKind::Slice, .name = "app.slice", .depth = 1},
+    };
+    app.apply_model(std::move(model));
+    app.cgroup_view = CgroupView::Slices;
+
+    const std::string screen = render(app);
+
+    CHECK(contains(screen, "SLICE"));
+    CHECK(contains(screen, "  user.slice"));
+    CHECK(contains(screen, "    app.slice"));
+}
+
+TEST_CASE("draw: every tab stays in the tab bar and clickable when the padding does not fit") {
+    App app = busy_app();
+    Canvas canvas(WIDE, TALL);
+    draw(canvas, app);
+    const std::string screen = canvas.to_text();
+
+    CHECK(contains(screen, "11 Cgroups"));
+    REQUIRE(app.hits.tabs.size() == ALL_TABS.size());
+    CHECK(app.hits.tabs.back().value == Tab::Cgroups);
+    CHECK(app.hits.tabs.back().end <= WIDE);
+}
+
 } // namespace
 } // namespace borba::tui

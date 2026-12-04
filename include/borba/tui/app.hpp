@@ -13,6 +13,7 @@
 
 #include "borba/core/services.hpp"
 #include "borba/tui/alerts.hpp"
+#include "borba/tui/cgroups.hpp"
 #include "borba/tui/dialog.hpp"
 #include "borba/tui/input.hpp"
 #include "borba/tui/model.hpp"
@@ -260,8 +261,10 @@ public:
     Progress<PacmanView> pacman;
     std::unordered_map<Tab, Progress<Report>> reports;
     Progress<ContainersView> containers;
-    RecordingView recording;                  ///< what the Recording tab shows
-    std::optional<std::string> history_label; ///< set while the recorded past is shown
+    RecordingView recording;                    ///< what the Recording tab shows
+    CgroupView cgroup_view = CgroupView::Units; ///< what the Cgroups tab lists
+    CgroupSort cgroup_sort = CgroupSort::Cpu;   ///< how the Cgroups tab orders its units
+    std::optional<std::string> history_label;   ///< set while the recorded past is shown
     std::optional<std::pair<std::string, std::string>> selected_container; ///< `(runtime, id)`
     std::size_t scroll = 0;
     mutable std::size_t max_scroll = 0; ///< largest useful scroll offset, learned while drawing
@@ -298,6 +301,7 @@ private:
     void select_position(std::size_t position);
     [[nodiscard]] std::optional<Command> handle_char(char32_t character);
     [[nodiscard]] std::optional<Command> handle_recording_char(char32_t character) const;
+    [[nodiscard]] bool handle_cgroup_char(char32_t character);
     [[nodiscard]] std::optional<Command> select_tab(Tab target);
     [[nodiscard]] std::optional<Command> request_reload();
     [[nodiscard]] std::optional<Command> request_containers();

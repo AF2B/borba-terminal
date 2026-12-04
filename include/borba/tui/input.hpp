@@ -70,10 +70,11 @@ enum class Tab : std::uint8_t {
     Gpu,         ///< graphics cards
     Containers,  ///< containers and the processes in them
     Recording,   ///< the recorder and the way back in time
+    Cgroups,     ///< what each systemd service, scope and slice uses as a whole
 };
 
 /// Every tab, in display order.
-inline constexpr std::array<Tab, 10> ALL_TABS = {
+inline constexpr std::array<Tab, 11> ALL_TABS = {
     Tab::Processes,
     Tab::Services,
     Tab::Pacman,
@@ -84,6 +85,7 @@ inline constexpr std::array<Tab, 10> ALL_TABS = {
     Tab::Gpu,
     Tab::Containers,
     Tab::Recording,
+    Tab::Cgroups,
 };
 
 /// Name shown in the tab bar.
@@ -300,6 +302,13 @@ struct Io {
     [[nodiscard]] bool operator==(const Io&) const noexcept = default;
 };
 
+/// The slices, services and scopes of the view that was shown, in the order it was shown.
+struct Cgroups {
+    std::vector<CgroupRow> rows;
+
+    [[nodiscard]] bool operator==(const Cgroups&) const noexcept = default;
+};
+
 /// The containers, with their state and usage.
 struct Containers {
     ContainersView view;
@@ -322,6 +331,7 @@ using ExportContent = std::variant<
     export_content::Services,
     export_content::Pacman,
     export_content::Io,
+    export_content::Cgroups,
     export_content::Containers,
     export_content::ReportContent>;
 

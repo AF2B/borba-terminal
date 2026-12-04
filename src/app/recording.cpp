@@ -388,6 +388,77 @@ Field<tui::DiskRow> disk_row_of(const Json& json) {
     return tui::DiskRow{.name = std::string(*name), .read = *read, .written = *written};
 }
 
+Field<std::optional<std::uint64_t>> optional_unsigned_of(const Json& json, std::string_view key) {
+    const auto found = nullable(json, key);
+    if (!found.has_value()) {
+        return failed(found);
+    }
+    if (*found == nullptr) {
+        return std::optional<std::uint64_t>{};
+    }
+    const auto value = (*found)->as_u64();
+    if (!value.has_value()) {
+        return std::unexpected(key);
+    }
+    return value;
+}
+
+Field<tui::CgroupRow> cgroup_row_of(const Json& json) {
+    const auto kind_name = text_of(json, "kind");
+    const auto name = text_of(json, "name");
+    const auto depth = narrow<std::uint8_t>(json, "depth");
+    const auto cpu = optional_unsigned_of(json, "cpu_permille");
+    const auto memory = optional_unsigned_of(json, "memory_bytes");
+    const auto read = rate_of(json, "read_bytes_per_second");
+    const auto written = rate_of(json, "written_bytes_per_second");
+    const auto processes = optional_unsigned_of(json, "processes");
+    if (!kind_name.has_value()) {
+        return failed(kind_name);
+    }
+    const auto kind = core::cgroup_kind_from_name(*kind_name);
+    if (!kind.has_value()) {
+        return std::unexpected(std::string_view("kind"));
+    }
+    if (!name.has_value()) {
+        return failed(name);
+    }
+    if (!depth.has_value()) {
+        return failed(depth);
+    }
+    if (!cpu.has_value()) {
+        return failed(cpu);
+    }
+    if (!memory.has_value()) {
+        return failed(memory);
+    }
+    if (!read.has_value()) {
+        return failed(read);
+    }
+    if (!written.has_value()) {
+        return failed(written);
+    }
+    if (!processes.has_value()) {
+        return failed(processes);
+    }
+    tui::CgroupRow row{
+        .kind = *kind,
+        .name = std::string(*name),
+        .depth = *depth,
+        .cpu = std::nullopt,
+        .memory = std::nullopt,
+        .read = *read,
+        .written = *written,
+        .processes = *processes,
+    };
+    if (cpu->has_value()) {
+        row.cpu = core::Permille(**cpu);
+    }
+    if (memory->has_value()) {
+        row.memory = core::Bytes(**memory);
+    }
+    return row;
+}
+
 Field<tui::MountRow> mount_row_of(const Json& json) {
     const auto mount_point = text_of(json, "mount_point");
     const auto fs_type = text_of(json, "fs_type");
@@ -549,6 +620,15 @@ Field<void> table_fields(const Json& json, tui::Model& model, std::size_t histor
         return failed(mounts);
     }
     model.mounts = std::move(*mounts);
+
+    // Recordings made before the Cgroups tab existed have no such table.
+    if (json.get("cgroups") != nullptr) {
+        auto cgroups = rows_of<tui::CgroupRow>(json, "cgroups", cgroup_row_of);
+        if (!cgroups.has_value()) {
+            return failed(cgroups);
+        }
+        model.cgroups = std::move(*cgroups);
+    }
     return {};
 }
 

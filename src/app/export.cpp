@@ -205,6 +205,9 @@ Json content_json(const tui::ExportContent& content, const tui::Model& model) {
                 {"mounts", mounts_json(model.get())},
             });
         }
+        Json operator()(const shown::Cgroups& cgroups) const {
+            return Json::object({{"cgroups", cgroups_json(cgroups.rows)}});
+        }
         Json operator()(const shown::Containers& containers) const {
             return containers_json(containers.view);
         }

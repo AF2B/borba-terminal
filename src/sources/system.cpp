@@ -7,6 +7,7 @@
 #include <unistd.h>
 
 #include "borba/core/text.hpp"
+#include "borba/sources/cgroups.hpp"
 #include "borba/sources/files.hpp"
 
 namespace borba::sources {
@@ -23,6 +24,7 @@ constexpr std::string_view NET_DEV = "/proc/net/dev";
 constexpr std::string_view DISKSTATS = "/proc/diskstats";
 constexpr std::string_view MOUNTS = "/proc/mounts";
 constexpr std::string_view SYS_BLOCK = "/sys/block";
+constexpr std::string_view CGROUP_ROOT = "/sys/fs/cgroup";
 constexpr std::string_view HWMON = "/sys/class/hwmon";
 constexpr std::string_view HWMON_NAME = "name";
 constexpr std::string_view HWMON_TEMPERATURE = "temp1_input";
@@ -203,6 +205,7 @@ Reading<SystemSnapshot> SystemCollector::collect() {
             read_parsed(NET_DEV, [](std::string_view text) { return core::parse_net_dev(text); }),
         .disks = read_disks(),
         .mounts = read_mounts(),
+        .cgroups = read_cgroups(CGROUP_ROOT),
     };
 }
 

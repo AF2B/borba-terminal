@@ -78,6 +78,7 @@ tui::Model ModelBuilder::build(const sources::SystemSnapshot& snapshot) {
     std::vector<tui::ProcessRow> rows = process_rows(processes.processes(), cpu);
     std::vector<tui::NetRow> network = network_rows(snapshot, elapsed_wall);
     std::vector<tui::DiskRow> disks = disk_rows(snapshot, elapsed_wall);
+    std::vector<tui::CgroupRow> cgroups = cgroup_rows(snapshot, elapsed_wall);
     remember(snapshot);
 
     return tui::Model{
@@ -101,6 +102,7 @@ tui::Model ModelBuilder::build(const sources::SystemSnapshot& snapshot) {
         .network = std::move(network),
         .disks = std::move(disks),
         .mounts = mount_rows(snapshot),
+        .cgroups = std::move(cgroups),
     };
 }
 
@@ -248,6 +250,46 @@ ModelBuilder::disk_rows(const sources::SystemSnapshot& snapshot, const Elapsed& 
     return rows;
 }
 
+std::vector<tui::CgroupRow>
+ModelBuilder::cgroup_rows(const sources::SystemSnapshot& snapshot, const Elapsed& elapsed) const {
+    std::vector<tui::CgroupRow> rows;
+    if (!snapshot.cgroups.has_value()) {
+        return rows;
+    }
+    rows.reserve(snapshot.cgroups->size());
+    for (const sources::CgroupCounters& now : *snapshot.cgroups) {
+        const sources::CgroupCounters* before = nullptr;
+        if (previous_.has_value()) {
+            if (const auto found = previous_->cgroups.find(now.path);
+                found != previous_->cgroups.end()) {
+                before = &found->second;
+            }
+        }
+        tui::CgroupRow row{
+            .kind = now.kind,
+            .name = now.name,
+            .depth = now.depth,
+            .cpu = std::nullopt,
+            .memory = now.memory,
+            .read = std::nullopt,
+            .written = std::nullopt,
+            .processes = now.processes,
+        };
+        if (before != nullptr && elapsed.has_value()) {
+            if (before->cpu_usec.has_value() && now.cpu_usec.has_value()) {
+                row.cpu = core::cgroup_permille(*before->cpu_usec, *now.cpu_usec, *elapsed);
+            }
+            if (before->io.has_value() && now.io.has_value()) {
+                row.read = core::bytes_per_second(before->io->read, now.io->read, *elapsed);
+                row.written =
+                    core::bytes_per_second(before->io->written, now.io->written, *elapsed);
+            }
+        }
+        rows.push_back(std::move(row));
+    }
+    return rows;
+}
+
 void ModelBuilder::remember(const sources::SystemSnapshot& snapshot) {
     const sources::Snapshot& processes = snapshot.processes;
     Previous next{
@@ -256,6 +298,7 @@ void ModelBuilder::remember(const sources::SystemSnapshot& snapshot) {
         .ticks = {},
         .network = {},
         .disks = {},
+        .cgroups = {},
     };
     next.ticks.reserve(processes.processes().size());
     for (const sources::ProcessRecord& record : processes.processes()) {
@@ -269,6 +312,12 @@ void ModelBuilder::remember(const sources::SystemSnapshot& snapshot) {
     if (snapshot.disks.has_value()) {
         for (const core::DiskCounters& disk : *snapshot.disks) {
             next.disks.emplace(disk.device(), std::pair(disk.read(), disk.written()));
+        }
+    }
+    if (snapshot.cgroups.has_value()) {
+        next.cgroups.reserve(snapshot.cgroups->size());
+        for (const sources::CgroupCounters& cgroup : *snapshot.cgroups) {
+            next.cgroups.emplace(cgroup.path, cgroup);
         }
     }
     previous_ = std::move(next);

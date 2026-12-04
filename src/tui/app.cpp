@@ -473,6 +473,7 @@ void App::select_position(std::size_t position) {
     case Tab::Logs:
     case Tab::Gpu:
     case Tab::Recording:
+    case Tab::Cgroups:
         break;
     }
 }
@@ -505,7 +506,25 @@ std::optional<Command> App::handle_recording_char(char32_t character) const {
     return Command{command::SetRecorder{settings}};
 }
 
+bool App::handle_cgroup_char(char32_t character) {
+    switch (character) {
+    case U'v':
+        cgroup_view = other_view(cgroup_view);
+        break;
+    case U's':
+        cgroup_sort = next_cgroup_sort(cgroup_sort);
+        break;
+    default:
+        return false;
+    }
+    scroll = 0;
+    return true;
+}
+
 std::optional<Command> App::handle_char(char32_t character) {
+    if (tab == Tab::Cgroups && handle_cgroup_char(character)) {
+        return std::nullopt;
+    }
     if (tab == Tab::Recording) {
         if (character == U'e') {
             return Command{command::ExportRecording{}};
@@ -698,6 +717,14 @@ std::optional<Command> App::request_export() {
         break;
     case Tab::Recording:
         return Command{command::ExportRecording{}};
+    case Tab::Cgroups: {
+        export_content::Cgroups cgroups;
+        for (const CgroupRow* row : visible_cgroups(model, cgroup_view, cgroup_sort)) {
+            cgroups.rows.push_back(*row);
+        }
+        content = std::move(cgroups);
+        break;
+    }
     case Tab::Connections:
     case Tab::Boot:
     case Tab::Logs:
@@ -1053,6 +1080,7 @@ std::optional<Command> App::navigate(Nav nav) {
     case Tab::Logs:
     case Tab::Gpu:
     case Tab::Recording:
+    case Tab::Cgroups:
         scroll = std::min(
             move_by(scroll, delta, std::numeric_limits<std::size_t>::max() / 2), max_scroll);
         break;
