@@ -4,12 +4,14 @@
 PRESET ?= release
 PREFIX ?= $(HOME)/.local
 SOURCES := $(shell find include src tests bench -name '*.cpp' -o -name '*.hpp' 2>/dev/null)
+TIDY_SOURCES := $(filter src/%.cpp,$(SOURCES))
+JOBS ?= $(shell nproc)
 
 .DEFAULT_GOAL := help
 
 .PHONY: help
 help: ## List the targets
-	@awk 'BEGIN {FS = ":.*## "} /^[a-zA-Z_-]+:.*## / {printf "  %-10s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
+	@awk 'BEGIN {FS = ":.*## "} /^[a-zA-Z_-]+:.*## / {printf "  %-13s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
 
 .PHONY: configure
 configure: ## Configure the build for PRESET (debug, release, asan, tsan)
@@ -37,12 +39,20 @@ bench: build ## Run the parser, collector and screen benchmarks
 format: ## Rewrite the sources in the project style
 	clang-format -i $(SOURCES)
 
-.PHONY: check
-check: configure ## Formatting, static analysis and the full test run
+.PHONY: format-check
+format-check: ## Check the formatting without rewriting anything
 	clang-format --dry-run --Werror $(SOURCES)
-	clang-tidy -p build/$(PRESET) --extra-arg=-Wno-unknown-warning-option --warnings-as-errors='*' $(filter src/%.cpp,$(SOURCES))
-	cmake --build --preset $(PRESET)
-	ctest --preset $(PRESET)
+
+.PHONY: tidy
+tidy: configure ## Static analysis of every source, one process per core (JOBS)
+	printf '%s\n' $(TIDY_SOURCES) | xargs -P $(JOBS) -n 1 \
+		clang-tidy -p build/$(PRESET) --extra-arg=-Wno-unknown-warning-option --warnings-as-errors='*'
+
+.PHONY: lint
+lint: format-check tidy ## Formatting and static analysis
+
+.PHONY: check
+check: lint test ## Formatting, static analysis and the full test run
 
 .PHONY: install
 install: build ## Install the `borbaterminal` executable under PREFIX (default ~/.local)
