@@ -42,6 +42,11 @@ Os arquivos ficam em `include/borba/<camada>/<nome>.hpp` e `src/<camada>/<nome>.
 - Arquivos principais: `core/sockets`, `core/startup`, `core/gpu`, `core/containers`, `sources/connections`, `sources/diagnostics`, `sources/gpu`, `sources/containers`, `app/reports` (formatação pura de cada aba).
 - Contratos de tipo: `SocketState` (enum fechado), `SocketProtocol`, `GpuVendor`, `Report`/`ReportLine`/`ReportTone` (o que a tela recebe).
 
+### Nomes amigáveis (aplicações)
+- Responsabilidade: dar a cada processo o nome que uma pessoa daria ao programa (`Brave`, `Visual Studio Code`), para a coluna `APP`, em vez de uma linha de comando ou de uma unit com o hash do launcher.
+- Arquivos principais: tudo em `src/features/apps/` (`desktop` com `parse_desktop_entry`, `app_ids_of_unit` e `AppCatalog`; `read` com `load_app_catalog`; testes ao lado; `README.md`). Ainda fora da pasta: `sources/statics` (`ProcessStatics::app`, resolvido uma vez por processo), `tui/model` (`ProcessRow::app`), `tui/draw` (a coluna), `tui/app` (o filtro), `app/snapshot` e `app/recording` (JSON).
+- Regra: o programa do processo vem primeiro (um programa aberto de um terminal mora na unit do terminal), depois a unit que o launcher criou (`app-brave\x2dbrowser@….service` vira `brave-browser`), e por fim o nome do executável. Os `.desktop` são lidos uma vez na partida; `NoDisplay` e `Hidden` ficam de fora.
+
 ### Alertas
 - Responsabilidade: apontar leituras acima do limite (CPU, memória, swap, PSI, temperatura, units falhas) no cabeçalho de qualquer aba e anunciar cada alerta novo uma vez; além disso, quando o alerta dura o bastante, notificar o desktop e/ou rodar um comando.
 - Arquivos principais: `tui/alerts` (`evaluate`, `AlertThresholds`, `AlertSettings`, `AlertField` e a validação de cada valor), `tui/dialog` (`SettingsDialog`, a tela de ajustes), `app/alert_watcher` (conta amostras de duração e pausa, sem relógio), `app/alert_action` (`run_alert_action`: `notify-send` e o comando, sem shell, com limite de 10 s), `app/config` (`[alerts]`, camada `settings.toml`, `save_alert_settings`, `save_alert_field`), `core/command_line` (comando como uma linha com aspas).
