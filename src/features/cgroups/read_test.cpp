@@ -2,9 +2,8 @@
 
 #include <catch2/catch_test_macros.hpp>
 
-#include "borba/sources/cgroups.hpp"
-
-#include "fixture.hpp"
+#include "features/cgroups/read.hpp"
+#include "sources/fixture.hpp"
 
 namespace borba::sources {
 namespace {

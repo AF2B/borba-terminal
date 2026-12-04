@@ -12,7 +12,7 @@
 #include <vector>
 
 #include "borba/core/bytes.hpp"
-#include "borba/core/cgroup.hpp"
+#include "features/cgroups/cgroup.hpp"
 #include "borba/core/cpu.hpp"
 #include "borba/core/io_stats.hpp"
 #include "borba/core/memory.hpp"

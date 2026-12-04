@@ -2,7 +2,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
-#include "borba/core/cgroup.hpp"
+#include "features/cgroups/cgroup.hpp"
 
 namespace borba::core {
 namespace {

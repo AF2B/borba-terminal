@@ -7,7 +7,7 @@
 #include <unistd.h>
 
 #include "borba/core/text.hpp"
-#include "borba/sources/cgroups.hpp"
+#include "features/cgroups/read.hpp"
 #include "borba/sources/files.hpp"
 
 namespace borba::sources {
