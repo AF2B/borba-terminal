@@ -5,17 +5,46 @@ on:
     branches: [main]
   pull_request:
 
+# A newer push to the same pull request makes the older run pointless. Runs on main always finish.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
-  check:
-    name: format, static analysis, build and tests on Arch Linux
+  lint:
+    name: format and static analysis on Arch Linux
     runs-on: ubuntu-latest
     container: archlinux:latest
     steps:
       - name: Install toolchain
         run: pacman -Syu --noconfirm base-devel git cmake ninja clang
       - uses: actions/checkout@v4
-      - name: Format, static analysis, build and test
-        run: make check PRESET=release
+      - name: Format and static analysis
+        run: make lint PRESET=release
+
+  build:
+    name: build and tests on Arch Linux
+    runs-on: ubuntu-latest
+    container: archlinux:latest
+    steps:
+      - name: Install toolchain
+        run: pacman -Syu --noconfirm base-devel git cmake ninja
+      - uses: actions/checkout@v4
+      - name: Build and test
+        run: make test PRESET=release
+
+  # The branch protection requires this name. It stands for the two jobs above, so the
+  # protection did not have to change when `check` was split in two.
+  check:
+    name: format, static analysis, build and tests on Arch Linux
+    needs: [lint, build]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Both jobs must have passed
+        run: |
+          test "${{ needs.lint.result }}" = "success"
+          test "${{ needs.build.result }}" = "success"
 
   sanitizers:
     name: ${{ matrix.preset }} sanitizer on Arch Linux
