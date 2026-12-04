@@ -246,7 +246,7 @@ footer i { color: var(--status-ok); font-style: normal; }
       <a href="#decisoes">Decisões</a>
       <a href="https://github.com/AF2B/borba-terminal" rel="noopener">GitHub</a>
     </nav>
-    <div class="status"><i>●</i> v4</div>
+    <div class="status"><i>●</i> v7</div>
   </div>
 </header>
 
@@ -255,7 +255,7 @@ footer i { color: var(--status-ok); font-style: normal; }
   <div class="wrap">
     <div class="label">// C++23 · Linux nativo · Arch</div>
     <h1>Gerenciador de tarefas.<br><span>No terminal. Para Arch.</span></h1>
-    <p>Processos, serviços systemd, pacman, sockets, boot, logs, GPU e containers numa tela só. Lê <code>/proc</code>, <code>/sys</code> e cgroup v2 direto, sem daemon, sem GUI. Binário único, escrito em C++23.</p>
+    <p>Processos, serviços systemd, pacman, sockets, boot, logs, GPU, containers e o consumo por serviço (cgroups) numa tela só, com uma máquina do tempo para voltar ao que aconteceu. Lê <code>/proc</code>, <code>/sys</code> e cgroup v2 direto, sem daemon, sem GUI. Binário único, escrito em C++23.</p>
     <div class="btns">
       <a class="btn primary" href="#preview">Testar o preview</a>
       <a class="btn outline" href="#arch">Integração com Arch</a>
@@ -273,7 +273,7 @@ footer i { color: var(--status-ok); font-style: normal; }
     <div class="tui-frame">
       <div class="tui-chrome"><span>kitty — borbaterminal</span><span>120×34</span></div>
       <div class="tui-scroll">
-        <div class="tui" id="tui" tabindex="0" role="application" aria-label="Preview do Borba Terminal. Use o teclado: setas, 1 a 9, Enter, s, r, barra, K, n, c, a, p, espaço.">
+        <div class="tui" id="tui" tabindex="0" role="application" aria-label="Preview do Borba Terminal. Use o teclado: setas, 0 a 9, Enter, s, r, barra, K, n, c, a, p, espaço.">
           <div class="hint" id="tui-hint">▶ clique para focar · use o teclado</div>
           <div id="screen"></div>
         </div>
@@ -293,7 +293,7 @@ footer i { color: var(--status-ok); font-style: normal; }
     <p class="lede">Atalhos estilo vim e setas, sem modo escondido. Ação destrutiva sempre pede confirmação.</p>
     <div class="keys">
       <div class="key"><kbd>↑ ↓ j k</kbd><span>navegar</span></div>
-      <div class="key"><kbd>1 – 9</kbd><span>trocar de aba (Tab / Shift+Tab também)</span></div>
+      <div class="key"><kbd>1 – 9 0</kbd><span>trocar de aba (<kbd>0</kbd> é a décima, Recording; Tab / Shift+Tab chegam em todas, inclusive Cgroups)</span></div>
       <div class="key"><kbd>Enter</kbd><span>detalhe do processo: arquivos, sockets, limites</span></div>
       <div class="key"><kbd>s</kbd><span>alternar coluna de ordenação (o cursor volta ao topo)</span></div>
       <div class="key"><kbd>r</kbd><span>inverter ordem</span></div>
@@ -304,7 +304,11 @@ footer i { color: var(--status-ok); font-style: normal; }
       <div class="key"><kbd>c</kbd><span>escolher em quais CPUs o processo pode rodar</span></div>
       <div class="key"><kbd>a</kbd><span>ação no serviço ou no container selecionado (iniciar, parar, reiniciar, remover)</span></div>
       <div class="key"><kbd>R</kbd><span>refazer o relatório da aba atual</span></div>
-      <div class="key"><kbd>e</kbd><span>exportar a aba atual para JSON, com o filtro e a ordem que você vê</span></div>
+      <div class="key"><kbd>,</kbd><span>ajustar os alertas na tela: limites, duração, pausa, notificação e comando</span></div>
+      <div class="key"><kbd>v s</kbd><span>aba Cgroups: alternar units e slices, trocar a ordem (CPU, memória, I/O, nome)</span></div>
+      <div class="key"><kbd>g m + -</kbd><span>aba Recording: ligar o gravador, rolling ou permanente, aumentar ou diminuir a janela</span></div>
+      <div class="key"><kbd>Enter</kbd><span>aba Recording: voltar no tempo pelas amostras guardadas (Esc volta ao vivo)</span></div>
+      <div class="key"><kbd>e</kbd><span>exportar a aba atual para JSON, com o filtro e a ordem que você vê (na aba Recording, as amostras guardadas em JSON Lines)</span></div>
       <div class="key"><kbd>u</kbd><span>aba Pacman: escolher o que atualizar (repositórios, yay, paru; com snapshot antes, se houver snapper ou timeshift)</span></div>
       <div class="key"><kbd>D</kbd><span>aba Pacman: Update Doctor, o que saber antes e depois de atualizar</span></div>
       <div class="key"><kbd>s d p x</kbd><span>aba Pacman: snapshot, diff dos .pacnew, merge com pacdiff, reiniciar serviços com biblioteca trocada</span></div>
@@ -322,6 +326,8 @@ footer i { color: var(--status-ok); font-style: normal; }
 $ borbaterminal snapshot --with-commands <span style="color:var(--grey)"># inclui linhas de comando</span>
 $ borbaterminal record trace.jsonl -n 120 <span style="color:var(--grey)"># 120 amostras, 1 por intervalo</span>
 $ borbaterminal replay trace.jsonl      <span style="color:var(--grey)"># a mesma tela, sobre a gravação</span>
+$ borbaterminal alerts show             <span style="color:var(--grey)"># limites e ação dos alertas em vigor</span>
+$ borbaterminal alerts set sustain_seconds 30 <span style="color:var(--grey)"># muda um valor e guarda</span>
 $ borbaterminal --no-mouse              <span style="color:var(--grey)"># deixa o mouse para o terminal</span>
 <span style="color:var(--grey)"># dentro da tela: e salva a aba como borba-terminal-&lt;aba&gt;-&lt;data&gt;.json</span></pre>
       </div>
@@ -393,6 +399,21 @@ $ borbaterminal --no-mouse              <span style="color:var(--grey)"># deixa 
         <p>O escopo do cgroup (<code>libpod-…scope</code>, <code>docker-…scope</code>) liga cada processo ao container; a aba soma CPU e memória por container. Lista também os parados, e inicia, para, reinicia, remove e mostra logs (<code>a</code> e <code>l</code>).</p>
       </div>
       <div class="card">
+        <div class="label">cgroups</div>
+        <h3>Qual serviço está pesando?</h3>
+        <p>A aba Cgroups soma CPU, memória, I/O de disco e processos por serviço, scope e slice do systemd, lendo o cgroup v2. Um navegador com dezenas de processos vira uma linha. <code>v</code> alterna entre as units e a árvore de slices.</p>
+      </div>
+      <div class="card">
+        <div class="label">Máquina do tempo</div>
+        <h3>O que estava acontecendo às 3h?</h3>
+        <p>Com o gravador ligado, a tela guarda os últimos minutos (3 por padrão) numa fila em memória, sem você ter planejado nada. Na aba Recording, <code>Enter</code> volta no tempo, <code>e</code> exporta em JSON Lines que o <code>replay</code> abre, e o modo permanente também escreve cada amostra num arquivo com teto de tamanho.</p>
+      </div>
+      <div class="card">
+        <div class="label">Alertas</div>
+        <h3>Avisa e age</h3>
+        <p>Quando um limite se mantém por tempo suficiente, a tela notifica o desktop e roda um comando seu (<code>{kind}</code>, <code>{value}</code>, <code>{threshold}</code>, <code>{top}</code>), com pausa entre disparos. Tudo se ajusta na tela com <code>,</code>.</p>
+      </div>
+      <div class="card">
         <div class="label">Terminal</div>
         <h3>Qualquer um, alvo kitty</h3>
         <p>TUI em ANSI/truecolor puro. Funciona em kitty, foot, alacritty, konsole e no console TTY. Sem dependência de X11 ou Wayland.</p>
@@ -406,10 +427,10 @@ $ borbaterminal --no-mouse              <span style="color:var(--grey)"># deixa 
 
     <div class="split" style="margin-top:48px">
       <div>
-        <p class="sub">PKGBUILD <span class="verified">● ainda não compilado com makepkg desde a v4</span></p>
+        <p class="sub">PKGBUILD <span class="verified">● ainda não compilado com makepkg desde a v7</span></p>
 <pre class="code"># Maintainer: André Borba
 pkgname=borba-terminal
-pkgver=4
+pkgver=7
 pkgrel=1
 pkgdesc='Native Linux terminal toolbox for Arch: processes, services, packages and containers'
 arch=('x86_64' 'aarch64')
@@ -479,7 +500,7 @@ Depends On : gcc-libs</pre>
   <div class="wrap">
     <div class="label">04 · Arquitetura</div>
     <h2>Núcleo puro, efeitos nas bordas.</h2>
-    <p class="lede">Quatro bibliotecas CMake, <code>-Werror</code> em tudo, sanitizers no CI e 420 testes. O núcleo não faz I/O nem lê relógio: recebe texto ou números e devolve valores. Isso o torna testável sem Linux.</p>
+    <p class="lede">Quatro bibliotecas CMake, <code>-Werror</code> em tudo, sanitizers no CI e 531 testes. O código novo nasce por feature, em <code>src/features/&lt;nome&gt;/</code>. O núcleo não faz I/O nem lê relógio: recebe texto ou números e devolve valores. Isso o torna testável sem Linux.</p>
 
     <div class="tablewrap" style="margin-bottom:40px">
       <table>
@@ -580,7 +601,7 @@ cpu_permille(SamplePair&lt;CpuTicks&gt; window, ElapsedTicks elapsed) noexcept {
 
 <footer>
   <div class="wrap">
-    <span class="proj">Borba Terminal · v4</span>
+    <span class="proj">Borba Terminal · v7</span>
     <span><i>●</i> preview com dados sintéticos</span>
     <span>Arch Linux · C++23</span>
   </div>
@@ -624,11 +645,17 @@ const FAILED = "failed";
 const NOT_READABLE = "unavailable (Permission denied (os error 13))";
 const READ_ONLY_MSG = "isto é uma gravação: nada aqui pode ser alterado";
 
-const Tab = Object.freeze({ PROCESSES: 0, SERVICES: 1, PACMAN: 2, IO: 3, CONNECTIONS: 4, BOOT: 5, LOGS: 6, GPU: 7, CONTAINERS: 8 });
-const TAB_LABELS = ["Processos", "Serviços", "Pacman", "Rede · Disco", "Conexões", "Boot", "Logs", "GPU", "Containers"];
+const Tab = Object.freeze({ PROCESSES: 0, SERVICES: 1, PACMAN: 2, IO: 3, CONNECTIONS: 4, BOOT: 5, LOGS: 6, GPU: 7, CONTAINERS: 8, RECORDING: 9, CGROUPS: 10 });
+const TAB_LABELS = ["Processos", "Serviços", "Pacman", "Rede · Disco", "Conexões", "Boot", "Logs", "GPU", "Containers", "Recording", "Cgroups"];
 const TAB_COUNT = TAB_LABELS.length;
 const SortKey = Object.freeze({ CPU: "cpu", MEM: "mem", PID: "pid", CMD: "cmd" });
 const SORT_ORDER = [SortKey.CPU, SortKey.MEM, SortKey.PID, SortKey.CMD];
+const CGROUP_SORTS = ["cpu", "mem", "io", "name"];
+const REC_WINDOW_DEFAULT_S = 180;
+const REC_WINDOW_MIN_S = 30;
+const REC_WINDOW_MAX_S = 3600;
+const REC_WINDOW_STEP_S = 30;
+const REC_SAMPLE_KIB = 18;
 
 /* ---------- helpers ---------- */
 const clamp = (value, low, high) => Math.min(high, Math.max(low, value));
@@ -762,6 +789,9 @@ const state = {
   selPid: 5120,
   selSvc: 0,
   selContainer: 0,
+  cgView: "units",
+  cgSort: "cpu",
+  rec: { on: false, mode: "rolling", window: REC_WINDOW_DEFAULT_S, held: 0 },
   filter: "",
   filtering: false,
   showPkg: true,
@@ -814,6 +844,7 @@ function advanceData() {
   state.mem = clamp(state.mem + (Math.random() - 0.5) * 0.08, 10.5, 14);
   state.netRx = [...state.netRx.slice(1), clamp(state.netRx[HISTORY_LEN - 1] + (Math.random() - 0.5) * 30, 0, 100)];
   state.netTx = [...state.netTx.slice(1), clamp(state.netTx[HISTORY_LEN - 1] + (Math.random() - 0.5) * 12, 0, 100)];
+  if (state.rec.on) state.rec.held = Math.min(state.rec.held + 1, state.rec.window);
   state.gpu = {
     busy: clamp(state.gpu.busy + (Math.random() - 0.5) * 14, 2, 96),
     vram: clamp(state.gpu.vram + (Math.random() - 0.5) * 0.06, 2.8, 3.6),
@@ -1081,6 +1112,73 @@ function containersHtml() {
     ${reportSect("Container scopes seen in the process list")}${reportLine("  ffffffffffff · 1 processes · cpu 0.0% · mem 12.0M", "dim")}</div>`;
 }
 
+/* ---------- cgroups: what each service, scope and slice uses as a whole ---------- */
+const CGROUP_UNITS = [
+  // name, kind, parent slices, cpu (permille of one core), mem MiB, read KiB/s, write KiB/s, processes
+  ["app-firefox.scope", "scope", ["user.slice", "user-1000.slice", "app.slice"], 410, 2840, 120, 40, 62],
+  ["app-code.scope", "scope", ["user.slice", "user-1000.slice", "app.slice"], 230, 1650, 30, 220, 38],
+  ["pipewire.service", "service", ["user.slice", "user-1000.slice"], 30, 24, 0, 0, 6],
+  ["docker.service", "service", ["system.slice"], 90, 340, 15, 90, 21],
+  ["NetworkManager.service", "service", ["system.slice"], 8, 18, 0, 2, 4],
+  ["sshd.service", "service", ["system.slice"], 1, 6, 0, 0, 1],
+];
+const CGROUP_SLICES = [["system.slice", 0], ["user.slice", 0], ["user-1000.slice", 1], ["app.slice", 2]];
+const CG_NAME_W = 34;
+
+function cgroupRows() {
+  const wob = (index) => 0.8 + 0.4 * Math.abs(Math.sin(state.uptimeSec / 5 + index));
+  const units = CGROUP_UNITS.map(([name, kind, slices, cpu, mem, read, write, procs], index) =>
+    ({ name, kind, slices, cpu: cpu * wob(index), mem, read: read * wob(index + 3), write: write * wob(index + 5), procs }));
+  if (state.cgView === "units") {
+    const io = (row) => row.read + row.write;
+    const order = {
+      cpu: (a, b) => b.cpu - a.cpu,
+      mem: (a, b) => b.mem - a.mem,
+      io: (a, b) => io(b) - io(a),
+      name: (a, b) => a.name.localeCompare(b.name),
+    }[state.cgSort];
+    return units.sort(order).map((row) => ({ ...row, depth: 0 }));
+  }
+  return CGROUP_SLICES.map(([name, depth]) => {
+    const inside = units.filter((row) => row.slices.includes(name));
+    const sum = (key) => inside.reduce((total, row) => total + row[key], 0);
+    return { name, kind: "slice", depth, cpu: sum("cpu"), mem: sum("mem"), read: sum("read"), write: sum("write"), procs: sum("procs") };
+  });
+}
+
+function cgroupsHtml() {
+  const rows = cgroupRows();
+  const line = (name, cpu, mem, read, write, procs) =>
+    `${pad(name, CG_NAME_W)} ${String(cpu).padStart(7)} ${String(mem).padStart(8)} ${String(read).padStart(11)} ${String(write).padStart(11)} ${String(procs).padStart(6)}`;
+  const head = line(state.cgView === "units" ? "UNIT" : "SLICE", "CPU", "MEMORY", "READ/s", "WRITE/s", "PROCS");
+  const body = rows.map((row) =>
+    reportLine(line(`${"  ".repeat(row.depth)}${row.name}`, `${(row.cpu / 10).toFixed(1)}%`, fmtMem(row.mem), fmtRate(row.read), fmtRate(row.write), row.procs), row.cpu >= 800 ? "hot" : ""));
+  const order = state.cgView === "units" ? `por ${state.cgSort}` : "árvore";
+  return `<div class="body">${reportSect(`Cgroups · ${state.cgView} · ${order} · v alterna a visão`)}${reportLine(head, "dim")}${body.join("")}
+    ${reportSect("Fonte")}${reportLine("  /sys/fs/cgroup: cpu.stat, memory.current, io.stat, pids.current (cgroup v2)", "dim")}</div>`;
+}
+
+/* ---------- recording: the time machine ---------- */
+const fmtSpan = (seconds) => (seconds < 60 ? `${seconds}s` : `${Math.floor(seconds / 60)}m ${String(seconds % 60).padStart(2, "0")}s`);
+
+function recordingHtml() {
+  const { on, mode, window: windowSeconds, held } = state.rec;
+  const mib = (held * REC_SAMPLE_KIB) / 1024;
+  const modeText = mode === "rolling" ? `rolling: the last ${fmtSpan(windowSeconds)}` : "permanent: every sample is also written to a file";
+  const file = on && mode === "permanent"
+    ? reportRow("Writing to", "~/.local/state/borba-terminal/recording-20261204-013000.jsonl")
+    : "";
+  return `<div class="body">${reportSect("Recording")}
+    ${reportRow("Recorder", on ? "● recording" : "○ off", on ? "ok" : "dim")}
+    ${reportRow("Mode", modeText)}
+    ${reportRow("Held", `${held} samples · ${fmtSpan(held)} back · about ${mib.toFixed(1)} MiB`)}
+    ${file}
+    ${reportSect("Teclas")}
+    ${reportLine("  g  liga ou desliga o gravador      m  rolling ou permanente", "dim")}
+    ${reportLine("  +  -  janela de 30 s em 30 s       e  exporta as amostras em JSON Lines", "dim")}
+    ${reportLine("  ⏎  volta no tempo pelas amostras   Esc  volta ao vivo", "dim")}</div>`;
+}
+
 /* ---------- process details (Enter) ---------- */
 function detailText(proc) {
   const own = proc.user === CURRENT_USER;
@@ -1122,6 +1220,8 @@ function statusHtml() {
     [Tab.SERVICES]: `<kbd>↑↓</kbd>nav <kbd>/</kbd>filtrar <kbd>l</kbd>logs <kbd>a</kbd>ação <kbd>e</kbd>exportar <kbd>␣</kbd>pausa`,
     [Tab.PACMAN]: `<kbd>↑↓</kbd>rolar <kbd>u</kbd>atualizar <kbd>R</kbd>atualizar lista <kbd>e</kbd>exportar`,
     [Tab.CONTAINERS]: `<kbd>↑↓</kbd>nav <kbd>a</kbd>ação <kbd>l</kbd>logs <kbd>R</kbd>atualizar <kbd>e</kbd>exportar`,
+    [Tab.RECORDING]: `<kbd>g</kbd>gravar <kbd>m</kbd>modo <kbd>+-</kbd>janela <kbd>e</kbd>exportar <kbd>⏎</kbd>voltar no tempo`,
+    [Tab.CGROUPS]: `<kbd>v</kbd>units/slices <kbd>s</kbd>ordem <kbd>e</kbd>exportar <kbd>␣</kbd>pausa`,
   };
   const generic = `<kbd>↑↓</kbd>rolar <kbd>R</kbd>atualizar <kbd>e</kbd>exportar <kbd>␣</kbd>pausa`;
   const left = alive
@@ -1212,7 +1312,7 @@ function alertBanner() {
 }
 
 function render() {
-  const views = [processesHtml, servicesHtml, pacmanHtml, ioHtml, connectionsHtml, bootHtml, logsHtml, gpuHtml, containersHtml];
+  const views = [processesHtml, servicesHtml, pacmanHtml, ioHtml, connectionsHtml, bootHtml, logsHtml, gpuHtml, containersHtml, recordingHtml, cgroupsHtml];
   const body = views[state.tab]();
   const stamp = new Date().toLocaleTimeString("pt-BR", { hour12: false });
   const replayTag = replay ? ` · <span class="replay">${state.paused ? "⏸" : "▶"} replay ${replay.index + 1}/${replay.frames.length}</span>` : "";
@@ -1249,9 +1349,9 @@ function sortBy(key) {
   jumpToTop();
 }
 
-const SLUGS = ["processes", "services", "pacman", "network-disk", "connections", "boot", "logs", "gpu", "containers"];
+const SLUGS = ["processes", "services", "pacman", "network-disk", "connections", "boot", "logs", "gpu", "containers", "recording", "cgroups"];
 function exportTab() {
-  setMsg(`exported to ./borba-terminal-${SLUGS[state.tab]}-20261121-210704.json (0600, sem linhas de comando)`);
+  setMsg(`exported to ./borba-terminal-${SLUGS[state.tab]}-20261204-013000.${state.tab === Tab.RECORDING ? "jsonl" : "json"} (0600, sem linhas de comando)`);
 }
 
 function sendSignal(pid, signal) {
@@ -1361,16 +1461,24 @@ function onKey(event) {
     return render();
   }
 
-  const handled = ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Enter", " ", "/", "Escape", "Tab"].includes(key) || /^[1-9jksrpKncaReul]$/.test(key);
+  const handled = ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Enter", " ", "/", "Escape", "Tab"].includes(key) || /^[0-9jksrpKncaReulgmv+=-]$/.test(key);
   if (!handled) return;
   event.preventDefault();
 
   if (/^[1-9]$/.test(key)) state.tab = Number(key) - 1;
+  else if (key === "0") state.tab = Tab.RECORDING;
   else if (key === "Tab") state.tab = (state.tab + (event.shiftKey ? TAB_COUNT - 1 : 1)) % TAB_COUNT;
   else if (key === "ArrowDown" || key === "j") moveSelection(1);
   else if (key === "ArrowUp" || key === "k") moveSelection(-1);
   else if (key === "ArrowLeft") seek(-1);
   else if (key === "ArrowRight") seek(1);
+  else if (key === "v" && state.tab === Tab.CGROUPS) state.cgView = state.cgView === "units" ? "slices" : "units";
+  else if (key === "s" && state.tab === Tab.CGROUPS) state.cgSort = CGROUP_SORTS[(CGROUP_SORTS.indexOf(state.cgSort) + 1) % CGROUP_SORTS.length];
+  else if (state.tab === Tab.RECORDING && key === "g") { state.rec.on = !state.rec.on; setMsg(state.rec.on ? `recording on (${state.rec.mode})` : "recording off"); }
+  else if (state.tab === Tab.RECORDING && key === "m") state.rec.mode = state.rec.mode === "rolling" ? "permanent" : "rolling";
+  else if (state.tab === Tab.RECORDING && (key === "+" || key === "=")) state.rec.window = Math.min(state.rec.window + REC_WINDOW_STEP_S, REC_WINDOW_MAX_S);
+  else if (state.tab === Tab.RECORDING && key === "-") { state.rec.window = Math.max(state.rec.window - REC_WINDOW_STEP_S, REC_WINDOW_MIN_S); state.rec.held = Math.min(state.rec.held, state.rec.window); }
+  else if (state.tab === Tab.RECORDING && key === "Enter") setMsg(state.rec.held > 0 ? "histórico aberto: ← → andam pelas amostras (simulado no preview)" : "nothing has been recorded yet: turn the recorder on with g", state.rec.held === 0);
   else if (key === "s") sortBy(SORT_ORDER[(SORT_ORDER.indexOf(state.sort) + 1) % SORT_ORDER.length]);
   else if (key === "r") { state.desc = !state.desc; jumpToTop(); }
   else if (key === "p") state.showPkg = !state.showPkg;
