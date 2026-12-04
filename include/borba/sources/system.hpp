@@ -10,9 +10,10 @@
 #include "borba/core/bytes.hpp"
 #include "borba/core/io_stats.hpp"
 #include "borba/core/memory.hpp"
-#include "features/cgroups/read.hpp"
 #include "borba/sources/error.hpp"
 #include "borba/sources/proc.hpp"
+
+#include "features/cgroups/read.hpp"
 
 namespace borba::sources {
 
