@@ -29,5 +29,29 @@ TEST_CASE("identity: the cgroup unit handles v1 noise and the root") {
     CHECK_FALSE(parse_cgroup_unit("0::/\n").has_value());
 }
 
+TEST_CASE("identity: a process in a group its program made inside a unit belongs to the unit") {
+    CHECK(
+        parse_cgroup_unit(
+            "0::/user.slice/user-1000.slice/user@1000.service/user.slice/"
+            "libpod-0a1b2c3d.scope/container\n") == "libpod-0a1b2c3d.scope");
+    CHECK(
+        parse_cgroup_unit("0::/system.slice/docker-abc123.scope/init/payload\n") ==
+        "docker-abc123.scope");
+    CHECK(parse_cgroup_unit("0::/system.slice/foo.service/worker\n") == "foo.service");
+}
+
+TEST_CASE("identity: a name systemd gave to the last component is never replaced") {
+    CHECK(
+        parse_cgroup_unit("0::/user.slice/user-1000.slice/user@1000.service/app.slice\n") ==
+        "app.slice");
+    CHECK(parse_cgroup_unit("0::/system.slice/foo.service/bar.service\n") == "bar.service");
+    CHECK(parse_cgroup_unit("0::/system.slice\n") == "system.slice");
+}
+
+TEST_CASE("identity: without a service or scope above, the last component stands") {
+    CHECK(parse_cgroup_unit("0::/custom/group/leaf\n") == "leaf");
+    CHECK(parse_cgroup_unit("0::/user.slice/leaf\n") == "leaf");
+}
+
 } // namespace
 } // namespace borba::core
