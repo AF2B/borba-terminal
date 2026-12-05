@@ -28,8 +28,13 @@ constexpr char INSTANCE_SEPARATOR = '@';
 constexpr char NUMBER_SEPARATOR = '-';
 constexpr std::string_view DESKTOP_ENVIRONMENT_PREFIX = "gnome-";
 constexpr std::string_view ENV_COMMAND = "env";
-constexpr std::string_view FLATPAK_COMMAND = "flatpak";
-constexpr std::array<std::string_view, 4> SHELL_WRAPPERS = {"sh", "bash", "zsh", "fish"};
+constexpr std::string_view PYTHON_PREFIX = "python";
+/// Programs that run other programs: a menu entry that starts one of them says nothing about
+/// what any process of that program is, so they never name an application.
+constexpr std::array<std::string_view, 21> GENERIC_PROGRAMS = {
+    "sh",   "bash",   "zsh",    "fish", "dash",     "flatpak",  "snap",
+    "java", "node",   "nodejs", "deno", "electron", "wine",     "wine64",
+    "mono", "dotnet", "ruby",   "perl", "php",      "xdg-open", "gtk-launch"};
 
 /// The file name of a path, without any directory.
 std::string_view file_name_of(std::string_view path) {
@@ -63,6 +68,17 @@ std::optional<std::string_view> next_word(std::string_view& rest) {
     return word;
 }
 
+/// Whether a program is a shell, an interpreter or a runtime, which runs many unrelated things.
+bool is_generic_program(std::string_view program) noexcept {
+    if (program.starts_with(PYTHON_PREFIX)) {
+        // `python`, `python3`, `python3.12`; not an application whose name merely begins so.
+        return std::ranges::all_of(program.substr(PYTHON_PREFIX.size()), [](char character) {
+            return (character >= '0' && character <= '9') || character == '.';
+        });
+    }
+    return std::ranges::find(GENERIC_PROGRAMS, program) != GENERIC_PROGRAMS.end();
+}
+
 /// The program `Exec=` starts, or nothing when it starts a wrapper that hides the real one.
 std::string program_of_exec(std::string_view exec) {
     std::string_view rest = exec;
@@ -71,9 +87,7 @@ std::string program_of_exec(std::string_view exec) {
         if (program == ENV_COMMAND || is_assignment(*token)) {
             continue;
         }
-        const bool wrapper = program == FLATPAK_COMMAND ||
-                             std::ranges::find(SHELL_WRAPPERS, program) != SHELL_WRAPPERS.end();
-        return wrapper ? std::string{} : std::string(program);
+        return is_generic_program(program) ? std::string{} : std::string(program);
     }
     return {};
 }

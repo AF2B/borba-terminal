@@ -48,6 +48,22 @@ TEST_CASE("apps: the program is what Exec starts, without wrappers") {
     CHECK(program("sh -c 'something'").empty());
 }
 
+TEST_CASE("apps: a shell, an interpreter or a runtime never names an application") {
+    const auto program = [](std::string_view exec) {
+        const auto entry =
+            parse_desktop_entry("x", "[Desktop Entry]\nName=X\nExec=" + std::string(exec) + "\n");
+        return entry.has_value() ? entry->program : std::string("<none>");
+    };
+    CHECK(program("java -jar /opt/app/app.jar").empty());
+    CHECK(program("python3 /usr/bin/tool.py").empty());
+    CHECK(program("python3.12 -m tool").empty());
+    CHECK(program("node /opt/app/index.js").empty());
+    CHECK(program("wine start app.exe").empty());
+    // Not a runtime, even though the name starts alike.
+    CHECK(program("jconsole") == "jconsole");
+    CHECK(program("pythonista") != "");
+}
+
 TEST_CASE("apps: the unit a launcher makes names the application id") {
     CHECK(
         app_ids_of_unit(R"(app-brave\x2dbrowser@35c2f160.service)") ==
