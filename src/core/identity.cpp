@@ -1,5 +1,9 @@
 #include "borba/core/identity.hpp"
 
+#include <algorithm>
+#include <array>
+#include <span>
+
 #include "borba/core/text.hpp"
 
 namespace borba::core {
@@ -10,6 +14,51 @@ constexpr char PASSWD_SEPARATOR = ':';
 constexpr char COMMENT_PREFIX = '#';
 constexpr std::string_view CGROUP_V2_PREFIX = "0::";
 constexpr char CGROUP_SEPARATOR = '/';
+/// Endings of a name that systemd gave to a cgroup, as opposed to a group a program made inside it.
+constexpr std::array<std::string_view, 10> SYSTEMD_SUFFIXES = {
+    ".service",
+    ".scope",
+    ".slice",
+    ".mount",
+    ".socket",
+    ".swap",
+    ".path",
+    ".timer",
+    ".target",
+    ".automount"};
+constexpr std::array<std::string_view, 2> RUNNING_UNIT_SUFFIXES = {".service", ".scope"};
+
+bool ends_with_any(std::string_view name, std::span<const std::string_view> suffixes) noexcept {
+    return std::ranges::any_of(
+        suffixes, [name](std::string_view suffix) { return name.ends_with(suffix); });
+}
+
+/// The unit a cgroup path stands for.
+///
+/// A program may make groups of its own inside a unit (`libpod-<id>.scope/container`), and a
+/// process in one of them still belongs to the unit around it. So when the last component is not a
+/// name systemd gave, the nearest service or scope above it is the unit; without one, the last
+/// component stands.
+std::string_view unit_of_path(std::string_view path) noexcept {
+    const std::size_t last_slash = path.rfind(CGROUP_SEPARATOR);
+    const std::string_view leaf =
+        last_slash == std::string_view::npos ? path : path.substr(last_slash + 1);
+    if (ends_with_any(leaf, SYSTEMD_SUFFIXES)) {
+        return leaf;
+    }
+    std::string_view above =
+        last_slash == std::string_view::npos ? std::string_view{} : path.substr(0, last_slash);
+    while (!above.empty()) {
+        const std::size_t slash = above.rfind(CGROUP_SEPARATOR);
+        const std::string_view component =
+            slash == std::string_view::npos ? above : above.substr(slash + 1);
+        if (ends_with_any(component, RUNNING_UNIT_SUFFIXES)) {
+            return component;
+        }
+        above = slash == std::string_view::npos ? std::string_view{} : above.substr(0, slash);
+    }
+    return leaf;
+}
 
 struct PasswdEntry {
     std::string_view name;
@@ -85,8 +134,7 @@ std::optional<std::string_view> parse_cgroup_unit(std::string_view text) noexcep
         if (remaining.empty()) {
             return std::nullopt;
         }
-        const std::size_t slash = remaining.rfind(CGROUP_SEPARATOR);
-        return slash == std::string_view::npos ? remaining : remaining.substr(slash + 1);
+        return unit_of_path(remaining);
     }
     return std::nullopt;
 }

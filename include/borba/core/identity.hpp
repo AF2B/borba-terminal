@@ -49,7 +49,9 @@ private:
 
 /// Name of the systemd unit (service or scope) that a process belongs to.
 ///
-/// Reads the unified (v2) line of `/proc/[pid]/cgroup`: the unit is the last path component.
+/// Reads the unified (v2) line of `/proc/[pid]/cgroup`: the unit is the last path component, or
+/// the nearest service or scope above it when the last one is a group a program made inside a unit
+/// (`libpod-<id>.scope/container` is `libpod-<id>.scope`).
 ///
 /// @param text full contents of `/proc/[pid]/cgroup`
 /// @return the unit, valid while `text` lives; `std::nullopt` when there is no v2 line or the
