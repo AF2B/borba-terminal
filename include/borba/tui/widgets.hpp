@@ -64,13 +64,13 @@ sparkline(std::span<const std::uint64_t> values, std::uint64_t max, std::size_t 
 /// @param text the text to clean
 [[nodiscard]] std::string safe(std::string_view text);
 
-/// `text` cut to `width` characters (ending in `…`) or padded with spaces on the right.
+/// `text` cut to `width` columns (ending in `…`) or padded with spaces on the right.
 ///
 /// @param text the text to fit
 /// @param width cells to fill
 [[nodiscard]] std::string fit(std::string_view text, std::size_t width);
 
-/// `text` cut to `width` characters and padded with spaces on the left.
+/// `text` cut to `width` columns and padded with spaces on the left.
 ///
 /// @param text the text to fit
 /// @param width cells to fill

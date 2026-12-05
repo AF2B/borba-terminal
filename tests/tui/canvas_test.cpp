@@ -107,5 +107,53 @@ TEST_CASE("canvas: draw_lines skips the first lines when scrolled") {
     CHECK(canvas.row_text(1).starts_with("three"));
 }
 
+TEST_CASE("canvas: a wide character takes two cells and the second prints nothing") {
+    Canvas canvas(8, 1);
+    canvas.write(canvas.area(), 0, 0, "a日b", Style{});
+
+    CHECK(canvas.cell(0, 0).glyph == "a");
+    CHECK(canvas.cell(1, 0).glyph == "日");
+    CHECK(canvas.cell(2, 0).glyph.empty());
+    CHECK(canvas.cell(3, 0).glyph == "b");
+    CHECK(canvas.row_text(0) == "a日b    ");
+}
+
+TEST_CASE("canvas: a wide character that does not fit leaves a blank at the edge") {
+    Canvas canvas(4, 1);
+    const std::uint16_t end = canvas.write(canvas.area(), 0, 0, "abc日", Style{});
+
+    CHECK(canvas.row_text(0) == "abc ");
+    CHECK(end == 4);
+}
+
+TEST_CASE("canvas: a combining mark joins the character before it") {
+    Canvas canvas(4, 1);
+    canvas.write(canvas.area(), 0, 0, "e\xCC\x81x", Style{});
+
+    CHECK(canvas.cell(0, 0).glyph == "e\xCC\x81");
+    CHECK(canvas.cell(1, 0).glyph == "x");
+}
+
+TEST_CASE("canvas: writing over half of a wide character does not leave the other half") {
+    Canvas canvas(6, 1);
+    canvas.write(canvas.area(), 0, 0, "日本", Style{});
+
+    canvas.write(canvas.area(), 1, 0, "x", Style{}); // on the right half of 日
+    CHECK(canvas.cell(0, 0).glyph == " ");
+    CHECK(canvas.cell(1, 0).glyph == "x");
+
+    canvas.write(canvas.area(), 1, 0, "日", Style{});
+    canvas.write(canvas.area(), 3, 0, "y", Style{}); // on the left half of 本
+    CHECK(canvas.cell(3, 0).glyph == "y");
+    CHECK(canvas.cell(4, 0).glyph == " ");
+}
+
+TEST_CASE("canvas: a line with wide text is as wide as its columns") {
+    Canvas canvas(10, 1);
+    canvas.draw_line(canvas.area(), Line::plain("日本"), Alignment::Right);
+
+    CHECK(canvas.row_text(0) == "      日本");
+}
+
 } // namespace
 } // namespace borba::tui

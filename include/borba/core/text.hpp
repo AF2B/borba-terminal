@@ -172,13 +172,23 @@ void append_utf8(std::string& text, char32_t code_point);
 /// @param bytes text of unknown encoding, such as a process name cut by the kernel
 [[nodiscard]] std::string lossy_utf8(std::string_view bytes);
 
-/// Number of characters when `text` is read as UTF-8 (one per code point).
+/// Terminal columns a character takes: 0 for a combining mark or a zero-width character, 2 for a
+/// wide one (Chinese, Japanese and Korean text, most emoji), 1 for everything else.
+///
+/// This is a compact table of the common ranges, not the whole Unicode database, and it does not
+/// depend on the locale.
+///
+/// @param code_point the character
+[[nodiscard]] std::size_t char_width(char32_t code_point) noexcept;
+
+/// Terminal columns `text` takes when it is read as UTF-8 and printed: the sum of `char_width` of
+/// its characters, so a wide character counts twice and a combining mark not at all.
 [[nodiscard]] std::size_t display_width(std::string_view text) noexcept;
 
-/// Pads on the left with spaces until `text` is `width` characters wide.
+/// Pads on the left with spaces until `text` is `width` columns wide.
 ///
 /// @param text the text to pad
-/// @param width the minimum width, in characters
+/// @param width the minimum width, in columns
 [[nodiscard]] std::string pad_left(std::string_view text, std::size_t width);
 
 /// Pads on the right with spaces until `text` is `width` characters wide.
