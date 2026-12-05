@@ -3,6 +3,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include "borba/core/text.hpp"
 #include "borba/tui/widgets.hpp"
 
 namespace borba::tui {
@@ -67,6 +68,21 @@ TEST_CASE("widgets: heat thresholds") {
     CHECK(heat_of(core::Permille(299)) == Heat::Normal);
     CHECK(heat_of(core::Permille(300)) == Heat::Busy);
     CHECK(heat_of(core::Permille(800)) == Heat::Hot);
+}
+
+TEST_CASE("widgets: fit counts columns, so wide text fills exactly the width asked for") {
+    CHECK(core::display_width(fit("日本語", 10)) == 10);
+    CHECK(fit("日本語", 10) == "日本語    ");
+    CHECK(fit("日本語日本語", 5) == "日本…");
+    // Six columns leave five before the ellipsis: two wide characters and one blank.
+    CHECK(fit("日本語日本語", 6) == "日本 …");
+    CHECK(core::display_width(fit("日本語日本語", 5)) == 5);
+    CHECK(core::display_width(fit("日本語日本語", 6)) == 6);
+}
+
+TEST_CASE("widgets: fit_right counts columns too") {
+    CHECK(fit_right("日本", 6) == "  日本");
+    CHECK(core::display_width(fit_right("日本語日本語", 5)) == 5);
 }
 
 } // namespace

@@ -114,5 +114,38 @@ TEST_CASE("text: invalid bytes become the replacement character") {
     CHECK(lossy_utf8("").empty());
 }
 
+TEST_CASE("text: wide characters take two columns and combining marks none") {
+    CHECK(char_width(U'a') == 1);
+    CHECK(char_width(U'é') == 1);
+    CHECK(char_width(U'日') == 2);
+    CHECK(char_width(U'한') == 2);
+    CHECK(char_width(U'Ａ') == 2);         // fullwidth
+    CHECK(char_width(U'\U0001F44D') == 2); // thumbs up
+    CHECK(char_width(U'\u0301') == 0);     // combining acute accent
+    CHECK(char_width(U'\u200D') == 0);     // zero width joiner
+    CHECK(char_width(U'\uFE0F') == 0);     // variation selector
+    CHECK(char_width(U'\U0001F3FD') == 0); // skin tone modifier
+}
+
+TEST_CASE("text: the display width is what a terminal draws") {
+    CHECK(display_width("") == 0);
+    CHECK(display_width("abc") == 3);
+    CHECK(display_width("coração") == 7);
+    CHECK(display_width("日本語") == 6);
+    CHECK(display_width("e\xCC\x81") == 1);                        // e + combining acute
+    CHECK(display_width("\xF0\x9F\x91\x8D") == 2);                 // thumbs up
+    CHECK(display_width("\xF0\x9F\x91\x8D\xF0\x9F\x8F\xBD") == 2); // with a skin tone
+    CHECK(
+        display_width(
+            "a\xFF"
+            "b") == 3); // an invalid byte shows as one cell
+}
+
+TEST_CASE("text: padding counts columns, so wide text still lines up") {
+    CHECK(pad_right("日本", 6) == "日本  ");
+    CHECK(pad_left("日本", 6) == "  日本");
+    CHECK(pad_right("日本語日本語", 4) == "日本語日本語");
+}
+
 } // namespace
 } // namespace borba::core

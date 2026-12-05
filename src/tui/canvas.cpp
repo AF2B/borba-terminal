@@ -158,18 +158,68 @@ void Canvas::clear(Rect area) {
 
 std::uint16_t Canvas::write(
     Rect area, std::uint16_t column, std::uint16_t row, std::string_view text, const Style& style) {
+    // The glyph of a wide character's second column: it prints nothing, the first column does.
+    constexpr std::string_view CONTINUATION{};
     const std::uint32_t right_edge = static_cast<std::uint32_t>(area.x) + area.width;
     const std::uint32_t bottom_edge = static_cast<std::uint32_t>(area.y) + area.height;
+    const auto cell_at = [this, row](std::uint32_t where) -> Cell* {
+        return where < UINT16_MAX ? at(static_cast<std::uint16_t>(where), row) : nullptr;
+    };
+
+    // Puts one character in one or two columns, and cleans up what it covers: a wide character it
+    // lands on half of must not leave the other half behind.
+    const auto put = [&](std::uint32_t where, std::string_view glyph, std::size_t width) {
+        Cell* target = cell_at(where);
+        if (target == nullptr) {
+            return;
+        }
+        if (target->glyph == CONTINUATION && where > 0) {
+            if (Cell* lead = cell_at(where - 1)) {
+                lead->glyph = " ";
+            }
+        }
+        if (Cell* after = cell_at(where + 1); after != nullptr && after->glyph == CONTINUATION) {
+            after->glyph = " ";
+        }
+        target->glyph = std::string(glyph);
+        target->style = target->style.patched(style);
+        if (width == 2) {
+            if (Cell* second = cell_at(where + 1)) {
+                second->glyph = std::string(CONTINUATION);
+                second->style = second->style.patched(style);
+            }
+        }
+    };
+
+    // A combining mark or a zero-width character joins the character before it.
+    const auto attach = [&](std::uint32_t where, std::string_view glyph) {
+        if (where <= area.x) {
+            return;
+        }
+        Cell* previous = cell_at(where - 1);
+        if (previous != nullptr && previous->glyph == CONTINUATION && where - 1 > area.x) {
+            previous = cell_at(where - 2);
+        }
+        if (previous != nullptr) {
+            previous->glyph += std::string(glyph);
+        }
+    };
+
     std::size_t position = 0;
     std::uint32_t current = column;
     while (position < text.size() && current < right_edge && row >= area.y && row < bottom_edge) {
         const core::DecodedChar next = core::decode_utf8(text, position);
-        if (Cell* target = at(static_cast<std::uint16_t>(current), row)) {
-            target->glyph = std::string(text.substr(position, next.length));
-            target->style = target->style.patched(style);
-        }
+        const std::string_view glyph = text.substr(position, next.length);
+        const std::size_t width = core::char_width(next.code_point);
         position += next.length;
-        ++current;
+        if (width == 0) {
+            attach(current, glyph);
+            continue;
+        }
+        // A wide character that would stick out of the area leaves a blank instead.
+        const bool fits = width == 1 || current + 1 < right_edge;
+        put(current, fits ? glyph : std::string_view(" "), fits ? width : 1);
+        current += fits ? static_cast<std::uint32_t>(width) : 1;
     }
     return static_cast<std::uint16_t>(std::min<std::uint32_t>(current, UINT16_MAX));
 }

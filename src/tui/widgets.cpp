@@ -37,11 +37,19 @@ bool is_control(char32_t character) noexcept {
            (character >= C1_FIRST && character <= C1_LAST);
 }
 
-/// The first `count` characters of `text`.
-std::string take_chars(std::string_view text, std::size_t count) {
+/// The longest start of `text` that fits in `columns` columns, with the combining marks that
+/// belong to its last character.
+std::string take_columns(std::string_view text, std::size_t columns) {
     std::size_t position = 0;
-    for (std::size_t taken = 0; taken < count && position < text.size(); ++taken) {
-        position += core::decode_utf8(text, position).length;
+    std::size_t used = 0;
+    while (position < text.size()) {
+        const core::DecodedChar next = core::decode_utf8(text, position);
+        const std::size_t width = core::char_width(next.code_point);
+        if (used + width > columns) {
+            break;
+        }
+        used += width;
+        position += next.length;
     }
     return std::string(text.substr(0, position));
 }
@@ -120,7 +128,10 @@ std::string fit(std::string_view text, std::size_t width) {
     if (width == 0) {
         return {};
     }
-    return take_chars(cleaned, width - 1) + std::string(ELLIPSIS);
+    // A wide character may leave one column over; the padding keeps the cell the width asked for.
+    std::string kept = take_columns(cleaned, width - 1);
+    kept.append(width - 1 - core::display_width(kept), ' ');
+    return kept + std::string(ELLIPSIS);
 }
 
 std::string fit_right(std::string_view text, std::size_t width) {
@@ -129,7 +140,8 @@ std::string fit_right(std::string_view text, std::size_t width) {
     if (length <= width) {
         return std::string(width - length, ' ') + cleaned;
     }
-    return take_chars(cleaned, width);
+    const std::string kept = take_columns(cleaned, width);
+    return std::string(width - core::display_width(kept), ' ') + kept;
 }
 
 } // namespace borba::tui
