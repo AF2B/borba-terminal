@@ -211,6 +211,17 @@ void put_alert_field(AlertsFile& file, tui::AlertField field, const tui::AlertSe
 ///         `config_error::Parse` when it is not valid
 [[nodiscard]] std::expected<FileConfig, ConfigError> load_config(const std::string& path);
 
+/// Reads a configuration file the person named, which must exist.
+///
+/// A file in the default place may be missing, because nobody has to write one. A path given on
+/// the command line is different: a missing file there is a typo, and quietly using the defaults
+/// would hide it.
+///
+/// @param path file to read
+/// @return the file's keys; `config_error::Read` when it does not exist or cannot be read, or
+///         `config_error::Parse` when it is not valid
+[[nodiscard]] std::expected<FileConfig, ConfigError> load_required_config(const std::string& path);
+
 /// Combines defaults, the file and the command line, in that order of priority.
 ///
 /// @param file contents of the configuration file
