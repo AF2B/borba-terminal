@@ -736,6 +736,14 @@ std::expected<FileConfig, ConfigError> load_config(const std::string& path) {
     return parse_config(*text, path);
 }
 
+std::expected<FileConfig, ConfigError> load_required_config(const std::string& path) {
+    const auto text = sources::read_text(path);
+    if (!text.has_value()) {
+        return std::unexpected(ConfigError{config_error::Read{path, text.error()}});
+    }
+    return parse_config(*text, path);
+}
+
 std::expected<Settings, ConfigError>
 resolve_settings(const FileConfig& file, const Overrides& overrides) {
     const auto interval_ms = within(

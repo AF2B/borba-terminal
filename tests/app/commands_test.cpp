@@ -209,5 +209,28 @@ TEST_CASE("commands: record then replay hands the samples to the screen") {
     CHECK(missing.err.starts_with("borbaterminal: "));
 }
 
+TEST_CASE("commands: a configuration file named on the command line must exist") {
+    const TempTree tree;
+    Calls calls;
+
+    const Result result =
+        run(cli_for(subcommand::Top{}, (tree.root() / "typo.toml").string()), calls);
+
+    CHECK(result.code == 1);
+    CHECK(result.err.contains("typo.toml"));
+    CHECK(result.err.contains("No such file"));
+    CHECK(calls.live == 0);
+}
+
+TEST_CASE("commands: the default configuration file may be missing") {
+    const TempTree tree;
+    Environment environment;
+    environment.xdg_config_home = tree.root().string();
+    Cli cli;
+    cli.command = subcommand::Top{};
+
+    CHECK(load_settings(cli, environment).has_value());
+}
+
 } // namespace
 } // namespace borba::app

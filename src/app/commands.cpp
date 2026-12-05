@@ -91,7 +91,8 @@ std::expected<Settings, ConfigError> load_settings(const Cli& cli, const Environ
 
     FileConfig file;
     if (path.has_value()) {
-        auto loaded = load_config(*path);
+        // A file named on the command line must exist; the default one may be missing.
+        auto loaded = cli.config.has_value() ? load_required_config(*path) : load_config(*path);
         if (!loaded.has_value()) {
             return std::unexpected(loaded.error());
         }
