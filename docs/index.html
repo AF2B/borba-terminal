@@ -575,15 +575,15 @@ cpu_permille(SamplePair&lt;CpuTicks&gt; window, ElapsedTicks elapsed) noexcept {
   <div class="wrap">
     <div class="label">05 · Decisões</div>
     <h2>O que já está fechado.</h2>
-    <p class="lede">Alinhadas em 21/11/2026 e revistas na migração para C++23 (v4). Qualquer dependência nova fora desta lista continua exigindo confirmação antes de entrar.</p>
+    <p class="lede">As escolhas do projeto e o motivo de cada uma. Qualquer dependência nova fora desta lista continua exigindo confirmação antes de entrar.</p>
     <div class="tablewrap">
       <table>
         <thead><tr><th>Decisão</th><th>Opções</th><th>Situação</th></tr></thead>
         <tbody>
-          <tr><td>Linguagem</td><td>Rust · Haskell · C++23</td><td><strong>Decidido: C++23 (GCC 16).</strong> Migração completa na v4; a v3 em Rust continua na tag <code>v3</code>.</td></tr>
+          <tr><td>Linguagem</td><td>C++23</td><td><strong>Decidido: C++23 (GCC 16).</strong> Binário único e nativo, sem runtime; <code>std::expected</code> trata a falha esperada como valor.</td></tr>
           <tr><td>Biblioteca de TUI</td><td>FTXUI · ncurses · ANSI escrito à mão</td><td><strong>Decidido: FTXUI, só como backend de terminal.</strong> A tela é desenhada por um <code>Canvas</code> próprio, testável como texto.</td></tr>
           <tr><td>Concorrência</td><td>threads + fila da <code>std</code> · runtime async</td><td><strong>Decidido: threads + fila.</strong> Leitura de <code>/proc</code> é bloqueante e rápida.</td></tr>
-          <tr><td>systemd</td><td><code>zbus</code> (D-Bus) · chamar <code>systemctl</code></td><td><strong>Decidido: <code>systemctl</code>.</strong> Sem dependência nova; custo: um processo filho por consulta e parsing de texto.</td></tr>
+          <tr><td>systemd</td><td>biblioteca de D-Bus · chamar <code>systemctl</code></td><td><strong>Decidido: <code>systemctl</code>.</strong> Sem dependência nova; custo: um processo filho por consulta e parsing de texto.</td></tr>
           <tr><td>pacman</td><td><code>libalpm</code> · ler <code>/var/lib/pacman/local</code> à mão</td><td><strong>Decidido: leitura à mão.</strong> Sem linkar <code>libalpm</code>; índice de pacotes carrega em cerca de 22 ms.</td></tr>
           <tr><td>Nome do projeto e do binário</td><td><code>borba-terminal</code> · outros</td><td><strong>Decidido: projeto <code>borba-terminal</code>, executável <code>borbaterminal</code> com subcomandos.</strong> Sem hífen e sem o nome genérico <code>terminal</code>, para não colidir com outro programa no <code>PATH</code>.</td></tr>
           <tr><td>Escopo da v1</td><td>Processos · + serviços · + pacman</td><td><strong>Decidido: processos + serviços.</strong> Pacman, rede e disco entraram junto; depois vieram conexões, boot, logs, GPU, containers, ações e replay.</td></tr>
