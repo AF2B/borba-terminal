@@ -104,6 +104,10 @@ public:
 
     /// Adds a sample and forgets those older than the window.
     ///
+    /// When the clock was set back (`at` is earlier than the newest held sample), the held
+    /// samples belong to a timeline that no longer exists and are forgotten, because measuring
+    /// their age against the new time would keep them for as long as the clock was set back.
+    ///
     /// @param at when the sample was taken
     /// @param model the sample, already reduced
     void push(std::chrono::system_clock::time_point at, Model model);
