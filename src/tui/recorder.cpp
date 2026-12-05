@@ -75,6 +75,9 @@ Model reduced_for_recording(const Model& model, std::size_t count) {
 }
 
 void Recorder::push(std::chrono::system_clock::time_point at, Model model) {
+    if (!samples_.empty() && at < samples_.back().at) {
+        samples_.clear();
+    }
     samples_.push_back(Recorded{at, std::move(model)});
     while (!samples_.empty() && at - samples_.front().at > window_) {
         samples_.pop_front();

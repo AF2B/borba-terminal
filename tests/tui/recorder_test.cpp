@@ -68,6 +68,36 @@ TEST_CASE("recorder: a sample older than the window is forgotten as a new one ar
     CHECK(recorder.span() == 31s);
 }
 
+TEST_CASE("recorder: a clock set back forgets the old timeline instead of keeping it") {
+    Recorder recorder;
+    recorder.set_window(60s);
+    const auto start = Clock::now();
+    for (int second = 0; second < 40; ++second) {
+        recorder.push(start + std::chrono::seconds(second), model_with_kernel("old"));
+    }
+    REQUIRE(recorder.samples().size() == 40);
+
+    // The clock is set back an hour: nothing held is "older than the window" by the new time.
+    const auto stepped = start - 1h;
+    recorder.push(stepped, model_with_kernel("new"));
+    recorder.push(stepped + 1s, model_with_kernel("new"));
+
+    REQUIRE(recorder.samples().size() == 2);
+    CHECK(recorder.samples().front().model.kernel_release == "new");
+    CHECK(recorder.span() == 1s);
+}
+
+TEST_CASE("recorder: a sample with the same time as the newest is kept") {
+    Recorder recorder;
+    recorder.set_window(60s);
+    const auto at = Clock::now();
+
+    recorder.push(at, model_with_kernel("a"));
+    recorder.push(at, model_with_kernel("b"));
+
+    CHECK(recorder.samples().size() == 2);
+}
+
 TEST_CASE("recorder: shrinking the window drops old samples at the next push") {
     Recorder recorder;
     recorder.set_window(300s);
